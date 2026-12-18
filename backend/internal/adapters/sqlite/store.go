@@ -176,6 +176,42 @@ func (s *Store) Fills(ctx context.Context, attemptID string) ([]domain.Fill, err
 	return out, nil
 }
 
+func (s *Store) RiskResults(ctx context.Context, attemptID string) ([]domain.RiskResult, error) {
+	rows, err := s.q.ListRiskResultsByAttempt(ctx, attemptID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.RiskResult, 0, len(rows))
+	for _, r := range rows {
+		at, err := parseTime(r.CreatedAt)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, domain.RiskResult{AttemptID: r.AttemptID, Check: domain.Check(r.Check), Passed: r.Passed == 1, Detail: r.Detail, CreatedAt: at})
+	}
+	return out, nil
+}
+
+func (s *Store) ListMismatches(ctx context.Context, limit int) ([]domain.Mismatch, error) {
+	if limit <= 0 {
+		limit = -1 // SQLite: no limit
+	}
+	rows, err := s.q.ListMismatches(ctx, int64(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Mismatch, 0, len(rows))
+	for _, r := range rows {
+		at, err := parseTime(r.DetectedAt)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, domain.Mismatch{ID: r.ID, DetectedAt: at, AttemptID: r.AttemptID.String, Kind: domain.MismatchKind(r.Kind),
+			LocalValue: r.LocalValue, BitkubValue: r.BitkubValue, Resolution: r.Resolution})
+	}
+	return out, nil
+}
+
 func toAttempt(r sqlcdb.Attempt) (domain.Attempt, error) {
 	var err error
 	a := domain.Attempt{

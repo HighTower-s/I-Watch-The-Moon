@@ -26,7 +26,7 @@ func (s *Service) Cancel(ctx context.Context, coin string, side domain.Side, ord
 	if atts, err := s.Store.NonTerminal(ctx); err == nil {
 		for _, a := range atts {
 			if a.BitkubOrderID == orderID {
-				_ = s.applyInfo(ctx, a.ID, info) // a failed write is left for reconciliation; the cancel itself happened
+				_ = s.ApplyInfo(ctx, a.ID, info) // a failed write is left for reconciliation; the cancel itself happened
 			}
 		}
 	}

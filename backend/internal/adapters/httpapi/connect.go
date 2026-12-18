@@ -32,10 +32,19 @@ type Server struct {
 	Trader     Trader
 	Symbols    SymbolSource
 	PreviewTTL time.Duration
+	// Store enables GET /api/history and GET /api/mismatches.
+	Store domain.Store
+	// Abandon enables POST /api/attempts/{id}/resolve.
+	Abandon Abandoner
 	// Orders enables GET /api/orders/open and POST /api/orders/{id}/cancel.
 	Orders OrderBook
 
+	// Reconcile, when set, runs after connect and every ReconcileEvery until disconnect.
+	Reconcile      Reconciler
+	ReconcileEvery time.Duration
+
 	connectMu sync.Mutex
+	recStop   func()
 	pv        previews
 }
 
@@ -48,6 +57,14 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/balances", s.balances)
 	s.registerOrderRoutes(mux)
 	s.registerOpenOrderRoutes(mux)
+	mux.HandleFunc("POST /api/kill-switch", s.killSwitch)
+	if s.Store != nil {
+		mux.HandleFunc("GET /api/history", s.history)
+		mux.HandleFunc("GET /api/mismatches", s.mismatches)
+	}
+	if s.Abandon != nil {
+		mux.HandleFunc("POST /api/attempts/{id}/resolve", s.resolve)
+	}
 	return mux
 }
 
@@ -142,11 +159,13 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_session")
 		return
 	}
+	s.startReconcile()
 	writeJSON(w, map[string]any{"connected": true, "balances": balancesJSON(bs)})
 }
 
 func (s *Server) disconnect(w http.ResponseWriter, _ *http.Request) {
 	s.connectMu.Lock()
+	s.stopReconcile()
 	s.Holder.Disconnect()
 	s.SetCreds(secret.Secret{}, secret.Secret{})
 	s.connectMu.Unlock()

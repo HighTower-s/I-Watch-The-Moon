@@ -31,5 +31,5 @@ func (s *Service) expire(attemptID, coin string, side domain.Side, orderID strin
 	if info.ID == "" {
 		info.ID = orderID
 	}
-	_ = s.applyInfo(ctx, attemptID, info)
+	_ = s.ApplyInfo(ctx, attemptID, info)
 }

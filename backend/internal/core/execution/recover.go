@@ -35,7 +35,7 @@ func (s *Service) recoverAttempt(ctx context.Context, at domain.Attempt) Result 
 	if err != nil {
 		return res
 	}
-	found, ok := matchHistory(hist, at)
+	found, ok := MatchHistory(hist, at)
 	if !ok {
 		return res
 	}
@@ -45,15 +45,15 @@ func (s *Service) recoverAttempt(ctx context.Context, at domain.Attempt) Result 
 		_ = s.Store.UpdateAttempt(ctx, at.ID, domain.StatusUnknown, found.ID, "")
 		return res
 	}
-	if err := s.applyInfo(ctx, at.ID, info); err != nil {
+	if err := s.ApplyInfo(ctx, at.ID, info); err != nil {
 		return res
 	}
 	return Result{AttemptID: at.ID, Status: info.Status, BitkubOrderID: found.ID}
 }
 
-// matchHistory finds our order by client ID, or (H4: history may omit it) by exactly one order with the same
+// MatchHistory finds our order by client ID, or (H4: history may omit it) by exactly one order with the same
 // side, amount (THB for a buy, coin for a sell) and rate that closed after we sent.
-func matchHistory(hist []domain.ExchangeOrder, at domain.Attempt) (domain.ExchangeOrder, bool) {
+func MatchHistory(hist []domain.ExchangeOrder, at domain.Attempt) (domain.ExchangeOrder, bool) {
 	amt := at.AmountTHB
 	if at.Side == domain.Sell {
 		amt = at.AmountCoin
@@ -73,11 +73,11 @@ func matchHistory(hist []domain.ExchangeOrder, at domain.Attempt) (domain.Exchan
 	return domain.ExchangeOrder{}, false
 }
 
-// applyInfo stores Bitkub's view of an order: any fill not yet recorded (quantity = filled THB / rate for a buy, the
+// ApplyInfo stores Bitkub's view of an order: any fill not yet recorded (quantity = filled THB / rate for a buy, the
 // filled coin itself for a sell), then the
 // status and Bitkub order ID. It is safe to call repeatedly. An order that is still open or partly filled keeps
-// its TTL timer only if the caller starts one; applyInfo never does.
-func (s *Service) applyInfo(ctx context.Context, attemptID string, info domain.ExchangeOrder) error {
+// its TTL timer only if the caller starts one; ApplyInfo never does.
+func (s *Service) ApplyInfo(ctx context.Context, attemptID string, info domain.ExchangeOrder) error {
 	if info.Filled.IsPositive() && info.Rate.IsPositive() {
 		old, err := s.Store.Fills(ctx, attemptID)
 		if err != nil {

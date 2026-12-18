@@ -141,6 +141,30 @@ func (s *FakeStore) SaveFill(_ context.Context, f domain.Fill) error {
 	return nil
 }
 
+// RiskResults returns the results saved for one attempt.
+func (s *FakeStore) RiskResults(_ context.Context, id string) ([]domain.RiskResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.fail("RiskResults"); err != nil {
+		return nil, err
+	}
+	return append([]domain.RiskResult(nil), s.Risk[id]...), nil
+}
+
+// ListMismatches returns the saved mismatches, newest (last saved) first.
+func (s *FakeStore) ListMismatches(_ context.Context, limit int) ([]domain.Mismatch, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.fail("ListMismatches"); err != nil {
+		return nil, err
+	}
+	var out []domain.Mismatch
+	for i := len(s.Mismatches) - 1; i >= 0 && (limit <= 0 || len(out) < limit); i-- {
+		out = append(out, s.Mismatches[i])
+	}
+	return out, nil
+}
+
 func (s *FakeStore) SaveMismatch(_ context.Context, m domain.Mismatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

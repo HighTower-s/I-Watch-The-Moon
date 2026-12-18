@@ -104,31 +104,31 @@
 **Goal**: one button blocks all new orders; cancels still work.
 **Independent test**: switch on, buy and sell are blocked, cancel succeeds, switch off restores.
 
-- [ ] T052 [P] [US6] Write failing test that `Cancel` still works while the kill switch is on (blocking of `Preview` and `Place`, error `kill_switch_on`, is covered by T028 and T034), in `backend/internal/core/execution/killswitch_test.go`
-- [ ] T053 [US6] Implement `POST /api/kill-switch` and expose the state in `/api/state` in `backend/internal/adapters/httpapi/killswitch.go`
-- [ ] T054 [P] [US6] Kill-switch button, always visible, with the open-orders list beside it, in `web/app/components/KillSwitch.tsx`
+- [X] T052 [P] [US6] Write failing test that `Cancel` still works while the kill switch is on (blocking of `Preview` and `Place`, error `kill_switch_on`, is covered by T028 and T034), in `backend/internal/core/execution/killswitch_test.go`
+- [X] T053 [US6] Implement `POST /api/kill-switch` and expose the state in `/api/state` in `backend/internal/adapters/httpapi/killswitch.go`
+- [X] T054 [P] [US6] Kill-switch button, always visible, with the open-orders list beside it, in `web/app/components/KillSwitch.tsx`
 
 ## Phase 9: User Story 7 - History (P2)
 
 **Goal**: every confirmed attempt is recorded and shown with its risk results.
 **Independent test**: one placed, one rejected, one cancelled attempt all show full details.
 
-- [ ] T055 [P] [US7] Write failing test that rejected confirmations are stored with reason and no Bitkub ID, that dry-run attempts are marked, and that previews leave no record, in `backend/internal/core/execution/history_test.go`
-- [ ] T056 [US7] Implement `GET /api/history` (limit, before) in `backend/internal/adapters/httpapi/history.go`
-- [ ] T057 [P] [US7] History table with time, coin, side, amount, price, Bitkub ID, status, Thai reason in `web/app/components/History.tsx`
+- [X] T055 [P] [US7] Write failing test that rejected confirmations are stored with reason and no Bitkub ID, that dry-run attempts are marked, and that previews leave no record, in `backend/internal/core/execution/history_test.go`
+- [X] T056 [US7] Implement `GET /api/history` (limit, before) in `backend/internal/adapters/httpapi/history.go`
+- [X] T057 [P] [US7] History table with time, coin, side, amount, price, Bitkub ID, status, Thai reason in `web/app/components/History.tsx`
 
 ## Phase 10: User Story 8 - Reconciliation and resolving unknowns (P2)
 
 **Goal**: local state matches Bitkub on connect and every 5 minutes; mismatches are recorded; stuck `unknown` attempts can be closed by the user.
 **Independent test**: cancel an order on Bitkub; the next run corrects it and records a mismatch.
 
-- [ ] T058 [P] [US8] Write failing tests for `status_differs`, `unknown_on_bitkub`, `missing_on_bitkub`, resolving an `unknown` attempt, fills recorded during reconcile, the coin set from FR-014, that any reconciliation error resets `Session.reconciled_at` to zero so buys are blocked until the next successful run, and that a run older than `Config.reconcile_max_age` blocks buys (cutoff boundary), in `backend/internal/core/reconciliation/reconciliation_test.go`
-- [ ] T059 [P] [US8] Write failing tests for abandoning an attempt: only `unknown` can be abandoned; budget reservation is released (`data-model.md Session.spent_thb`); the action is recorded; if the order later appears on Bitkub, reconciliation records `appeared_after_abandon` and Bitkub's state wins and counts toward the budget again, in `backend/internal/core/execution/abandon_test.go`
-- [ ] T060 [US8] Implement `reconciliation.Run` (Bitkub wins; writes `Mismatch` per `data-model.md Mismatch.kind` including `appeared_after_abandon`; records fills per `data-model.md Fill.quantity`) in `backend/internal/core/reconciliation/reconciliation.go`
-- [ ] T061 [US8] Run it once after connect and on a `Config.reconcile_interval` ticker; stop it on disconnect; after each successful run call `Holder.SetReconciledAt(now)` (`data-model.md Session.reconciled_at`), and on any error call `SetReconciledAt` with the zero time; test that a successful run allows buys and an error blocks them; in `backend/internal/adapters/httpapi/reconcile.go`
-- [ ] T062 [US8] Implement `GET /api/mismatches` and show `reconciled_at` in the UI in `backend/internal/adapters/httpapi/mismatches.go` and `web/app/components/Mismatches.tsx`
-- [ ] T063 [US8] Implement abandon in `backend/internal/core/execution/abandon.go` and `POST /api/attempts/{id}/resolve` with the Thai confirmation in `backend/internal/adapters/httpapi/resolve.go`
-- [ ] T064 [US8] Show `unknown` attempts in History with an "abandon" button and the Thai confirmation text in `web/app/components/History.tsx`
+- [X] T058 [P] [US8] Write failing tests for `status_differs`, `unknown_on_bitkub`, `missing_on_bitkub`, resolving an `unknown` attempt, fills recorded during reconcile, the coin set from FR-014, that any reconciliation error resets `Session.reconciled_at` to zero so buys are blocked until the next successful run, and that a run older than `Config.reconcile_max_age` blocks buys (cutoff boundary), in `backend/internal/core/reconciliation/reconciliation_test.go` (the reset of `reconciled_at` on error is done and tested by the runner, `httpapi` `TestReconcileRunnerSuccessAllowsBuysErrorBlocksThem`)
+- [X] T059 [P] [US8] Write failing tests for abandoning an attempt: only `unknown` can be abandoned; budget reservation is released (`data-model.md Session.spent_thb`); the action is recorded; if the order later appears on Bitkub, reconciliation records `appeared_after_abandon` and Bitkub's state wins and counts toward the budget again, in `backend/internal/core/execution/abandon_test.go` (`appeared_after_abandon` is tested in `reconciliation_test.go`)
+- [X] T060 [US8] Implement `reconciliation.Run` (Bitkub wins; writes `Mismatch` per `data-model.md Mismatch.kind` including `appeared_after_abandon`; records fills per `data-model.md Fill.quantity`) in `backend/internal/core/reconciliation/reconciliation.go`
+- [X] T061 [US8] Run it once after connect and on a `Config.reconcile_interval` ticker; stop it on disconnect; after each successful run call `Holder.SetReconciledAt(now)` (`data-model.md Session.reconciled_at`), and on any error call `SetReconciledAt` with the zero time; test that a successful run allows buys and an error blocks them; in `backend/internal/adapters/httpapi/reconcile.go`
+- [X] T062 [US8] Implement `GET /api/mismatches` and show `reconciled_at` in the UI in `backend/internal/adapters/httpapi/mismatches.go` and `web/app/components/Mismatches.tsx`
+- [X] T063 [US8] Implement abandon in `backend/internal/core/execution/abandon.go` and `POST /api/attempts/{id}/resolve` with the Thai confirmation in `backend/internal/adapters/httpapi/resolve.go`
+- [X] T064 [US8] Show `unknown` attempts in History with an "abandon" button and the Thai confirmation text in `web/app/components/History.tsx`
 
 ## Phase 11: Polish and cross-cutting
 

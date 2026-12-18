@@ -37,6 +37,10 @@ type Store interface {
 	Fills(ctx context.Context, attemptID string) ([]Fill, error)
 	// NonTerminal returns every attempt that can still change on Bitkub, oldest first.
 	NonTerminal(ctx context.Context) ([]Attempt, error)
+	// RiskResults returns the guard results saved for one attempt, in check order.
+	RiskResults(ctx context.Context, attemptID string) ([]RiskResult, error)
+	// ListMismatches returns reconciliation mismatches, newest first (limit <= 0: all).
+	ListMismatches(ctx context.Context, limit int) ([]Mismatch, error)
 }
 
 // Clock lets tests control time.

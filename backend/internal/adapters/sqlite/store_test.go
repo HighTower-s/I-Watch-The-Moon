@@ -171,6 +171,17 @@ func TestRiskFillsMismatchesAreStored(t *testing.T) {
 	if err := s.SaveMismatch(ctx, domain.Mismatch{ID: "m2", DetectedAt: t0, Kind: domain.MismatchUnknownOnBitkub}); err != nil {
 		t.Fatalf("mismatch without attempt: %v", err)
 	}
+	rs, err := s.RiskResults(ctx, "a")
+	if err != nil || len(rs) != 2 || rs[0].Check != domain.CheckBudget || !rs[0].Passed || rs[1].Passed || rs[1].Detail != "spread" || !rs[1].CreatedAt.Equal(t0) {
+		t.Fatalf("risk results = %+v, err %v", rs, err)
+	}
+	ms, err := s.ListMismatches(ctx, 0)
+	if err != nil || len(ms) != 2 || ms[0].ID != "m2" || ms[1].AttemptID != "a" || ms[1].Resolution != "local set to cancelled" {
+		t.Fatalf("mismatches = %+v, err %v", ms, err)
+	}
+	if ms, _ := s.ListMismatches(ctx, 1); len(ms) != 1 {
+		t.Fatalf("limit ignored: %d", len(ms))
+	}
 	// A risk result for a missing attempt is refused (foreign key), so history cannot dangle.
 	if err := s.SaveRiskResults(ctx, "ghost", []domain.RiskResult{{Check: domain.CheckBudget, CreatedAt: t0}}); err == nil {
 		t.Fatal("want foreign key error")

@@ -80,6 +80,11 @@ func (s *Service) id() string {
 	if s.NewID != nil {
 		return s.NewID()
 	}
+	return UUID()
+}
+
+// UUID returns a random version 4 UUID (client order IDs, fills, mismatches).
+func UUID() string {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		panic(err) // no randomness, no safe client ID

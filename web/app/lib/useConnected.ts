@@ -3,18 +3,19 @@
 import { useEffect, useState } from "react";
 import { api, State } from "./api";
 
-// useConnected polls the local /api/state every 3 s to notice connect and disconnect.
+// useAppState polls the local /api/state every 3 s (connect, kill switch, reconciled_at); null until known or
+// when the server cannot be reached.
 // shortcut: each panel polls on its own (a cheap local call); share one poll if panels multiply.
-export function useConnected(): boolean {
-  const [connected, setConnected] = useState(false);
+export function useAppState(): State | null {
+  const [state, setState] = useState<State | null>(null);
   useEffect(() => {
     let alive = true;
     const tick = async () => {
       try {
         const s = await api<State>("GET", "/api/state");
-        if (alive) setConnected(s.connected);
+        if (alive) setState(s);
       } catch {
-        if (alive) setConnected(false);
+        if (alive) setState(null);
       }
     };
     void tick();
@@ -24,5 +25,9 @@ export function useConnected(): boolean {
       clearInterval(t);
     };
   }, []);
-  return connected;
+  return state;
+}
+
+export function useConnected(): boolean {
+  return useAppState()?.connected ?? false;
 }

@@ -33,3 +33,9 @@ WHERE coin = ? AND side = ? AND dry_run = 0 AND status IN ('submitting', 'open',
 
 -- name: ListFillsByAttempt :many
 SELECT * FROM fills WHERE attempt_id = ? ORDER BY filled_at, id;
+
+-- name: ListRiskResultsByAttempt :many
+SELECT * FROM risk_results WHERE attempt_id = ? ORDER BY id;
+
+-- name: ListMismatches :many
+SELECT * FROM mismatches ORDER BY detected_at DESC, id DESC LIMIT sqlc.arg(max_rows);

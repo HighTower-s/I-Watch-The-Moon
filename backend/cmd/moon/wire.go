@@ -12,6 +12,7 @@ import (
 	"moon/internal/config"
 	"moon/internal/core/execution"
 	"moon/internal/core/positions"
+	"moon/internal/core/reconciliation"
 	"moon/internal/core/risk"
 	"moon/internal/domain"
 )
@@ -55,7 +56,9 @@ func sessionFuncs(st domain.Store, cfg config.Config, since func() time.Time) (f
 // handlers. Order routes exist only because this sets Trader.
 func newServer(cfg config.Config, st domain.Store, holder *httpapi.Holder, ex *bitkub.Client, clock domain.Clock) *httpapi.Server {
 	svc := &execution.Service{Ex: ex, Store: st, Clock: clock, Session: holder, Cfg: cfg}
+	pos := positions.Service{Ex: ex, Store: st, Cancel: svc.Cancel}
 	return &httpapi.Server{Holder: holder, Balances: ex, SetCreds: ex.SetCredentials,
-		Trader: svc, Symbols: ex, PreviewTTL: cfg.PreviewTTL,
-		Orders: positions.Service{Ex: ex, Store: st, Cancel: svc.Cancel}}
+		Trader: svc, Symbols: ex, PreviewTTL: cfg.PreviewTTL, Store: st,
+		Orders: pos, Abandon: svc, ReconcileEvery: cfg.ReconcileInterval,
+		Reconcile: &reconciliation.Reconciler{Ex: ex, Store: st, Clock: clock, Exec: svc, Positions: pos}}
 }

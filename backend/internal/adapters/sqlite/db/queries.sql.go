@@ -221,6 +221,41 @@ func (q *Queries) ListFillsByAttempt(ctx context.Context, attemptID string) ([]F
 	return items, nil
 }
 
+const listMismatches = `-- name: ListMismatches :many
+SELECT id, detected_at, attempt_id, kind, local_value, bitkub_value, resolution FROM mismatches ORDER BY detected_at DESC, id DESC LIMIT ?1
+`
+
+func (q *Queries) ListMismatches(ctx context.Context, maxRows int64) ([]Mismatch, error) {
+	rows, err := q.db.QueryContext(ctx, listMismatches, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Mismatch
+	for rows.Next() {
+		var i Mismatch
+		if err := rows.Scan(
+			&i.ID,
+			&i.DetectedAt,
+			&i.AttemptID,
+			&i.Kind,
+			&i.LocalValue,
+			&i.BitkubValue,
+			&i.Resolution,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNonTerminalAttempts = `-- name: ListNonTerminalAttempts :many
 SELECT id, created_at, coin, side, amount_thb, amount_coin, price, dry_run, bitkub_order_id, status, reject_reason, updated_at FROM attempts WHERE status IN ('submitting', 'open', 'partially_filled', 'unknown') ORDER BY created_at
 `
@@ -247,6 +282,40 @@ func (q *Queries) ListNonTerminalAttempts(ctx context.Context) ([]Attempt, error
 			&i.Status,
 			&i.RejectReason,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRiskResultsByAttempt = `-- name: ListRiskResultsByAttempt :many
+SELECT id, attempt_id, "check", passed, detail, created_at FROM risk_results WHERE attempt_id = ? ORDER BY id
+`
+
+func (q *Queries) ListRiskResultsByAttempt(ctx context.Context, attemptID string) ([]RiskResult, error) {
+	rows, err := q.db.QueryContext(ctx, listRiskResultsByAttempt, attemptID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RiskResult
+	for rows.Next() {
+		var i RiskResult
+		if err := rows.Scan(
+			&i.ID,
+			&i.AttemptID,
+			&i.Check,
+			&i.Passed,
+			&i.Detail,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
