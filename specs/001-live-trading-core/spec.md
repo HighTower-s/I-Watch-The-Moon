@@ -174,7 +174,7 @@ On startup (after connecting) and every 5 minutes, the app compares its local or
 - **FR-015**: All money and quantities MUST use decimal arithmetic, never floating point.
 - **FR-016**: The server MUST accept connections from the local machine only.
 - **FR-017**: Secrets MUST NOT appear in logs, errors or stored data.
-- **FR-018**: All user-facing text, including Bitkub error messages shown to the user, MUST be in Thai.
+- **FR-018**: All user-facing text, including Bitkub error messages shown to the user, MUST be in Thai. A Bitkub error code with no specific Thai text falls back to a generic Thai message that includes the raw Bitkub code.
 - **FR-019**: Only THB spot pairs MUST be tradable; other pairs MUST be unavailable.
 - **FR-020**: The system MUST cancel a limit order that is still unfilled after `order_ttl` (default 60 seconds, configurable), confirm the final status with Bitkub, and keep and record any partial fill.
 - **FR-021**: The server MUST reject any request whose Host is not `127.0.0.1:<port>` or `localhost:<port>`; MUST reject state-changing requests whose Origin is missing or does not match; and MUST require a random per-process session token on every POST and DELETE, served only to same-origin page loads.

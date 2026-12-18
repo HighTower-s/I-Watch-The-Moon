@@ -26,9 +26,6 @@ SELECT * FROM attempts WHERE created_at < sqlc.arg(before) ORDER BY created_at D
 -- name: ListNonTerminalAttempts :many
 SELECT * FROM attempts WHERE status IN ('submitting', 'open', 'partially_filled', 'unknown') ORDER BY created_at;
 
--- name: ListAttemptsByCoin :many
-SELECT * FROM attempts WHERE coin = ? ORDER BY created_at DESC, id DESC;
-
 -- name: CountInFlight :one
 SELECT COUNT(*) FROM attempts
 WHERE coin = ? AND side = ? AND dry_run = 0 AND status IN ('submitting', 'open', 'partially_filled', 'unknown');

@@ -107,7 +107,7 @@ backend/
 │   │   └── httpapi/                  # handlers, JSON, host/origin/token guard, session holder
 │   ├── webui/dist/                   # copy of web/out (build step), embedded with go:embed
 │   └── thai/                         # Thai message table
-├── db/{schema.sql,queries.sql,sqlc.yaml}
+├── db/{schema.sql,queries.sql,sqlc.yaml,embed.go}   # embed.go exposes schema.sql to the sqlite adapter
 ├── scripts/build-ui.ps1              # next build, then copy web/out -> internal/webui/dist
 └── internal/archtest/imports_test.go # TestCoreImports: fails if core/* imports forbidden packages
 web/                                  # Next.js app, `output: 'export'`; dev proxy /api -> Go

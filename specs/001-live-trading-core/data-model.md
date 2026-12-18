@@ -11,7 +11,7 @@ No table holds a key or secret (Principle XI).
 - `orders_placed` (int): derived from attempts like `spent_thb` (`risk.OrdersPlaced`). Counts attempts that were or may have been sent to Bitkub: `submitting`, `open`, `partially_filled`, `filled`, `cancelled`, `unknown`. Guard rejections (`rejected`), `failed`, `abandoned` and dry runs are excluded.
 - `page_token` (random per process, memory only, served to same-origin page loads)
 - `kill_switch` (bool), `dry_run` (bool), `connected_at`
-- `reconciled_at` (time; zero value = never reconciled since connect). Set by each successful reconciliation run, reset on connect and disconnect. A buy is blocked (check `reconciled`) when it is zero or older than `Config.reconcile_max_age`.
+- `reconciled_at` (time; zero value = never reconciled since connect). Set by each successful reconciliation run; reset to zero on any reconciliation error (buys are blocked immediately until the next success), on connect and on disconnect. A buy is blocked (check `reconciled`) when it is zero or older than `Config.reconcile_max_age`.
 - Credentials: `api_key`, `api_secret` (never persisted, never logged, never returned)
 
 ## OrderAttempt (table `attempts`)

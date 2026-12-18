@@ -187,46 +187,6 @@ func (q *Queries) ListAttempts(ctx context.Context, arg ListAttemptsParams) ([]A
 	return items, nil
 }
 
-const listAttemptsByCoin = `-- name: ListAttemptsByCoin :many
-SELECT id, created_at, coin, side, amount_thb, amount_coin, price, dry_run, bitkub_order_id, status, reject_reason, updated_at FROM attempts WHERE coin = ? ORDER BY created_at DESC, id DESC
-`
-
-func (q *Queries) ListAttemptsByCoin(ctx context.Context, coin string) ([]Attempt, error) {
-	rows, err := q.db.QueryContext(ctx, listAttemptsByCoin, coin)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Attempt
-	for rows.Next() {
-		var i Attempt
-		if err := rows.Scan(
-			&i.ID,
-			&i.CreatedAt,
-			&i.Coin,
-			&i.Side,
-			&i.AmountThb,
-			&i.AmountCoin,
-			&i.Price,
-			&i.DryRun,
-			&i.BitkubOrderID,
-			&i.Status,
-			&i.RejectReason,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listFillsByAttempt = `-- name: ListFillsByAttempt :many
 SELECT id, attempt_id, quantity, price, fee_thb, filled_at FROM fills WHERE attempt_id = ? ORDER BY filled_at, id
 `
