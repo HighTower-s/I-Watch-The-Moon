@@ -64,9 +64,9 @@ func (s *Store) SaveAttempt(ctx context.Context, a domain.Attempt) error {
 	})
 }
 
-func (s *Store) UpdateAttempt(ctx context.Context, id string, status domain.Status, bitkubID string) error {
+func (s *Store) UpdateAttempt(ctx context.Context, id string, status domain.Status, bitkubID, rejectReason string) error {
 	n, err := s.q.UpdateAttempt(ctx, sqlcdb.UpdateAttemptParams{
-		Status: string(status), BitkubOrderID: nullStr(bitkubID), UpdatedAt: ts(s.clock.Now()), ID: id,
+		Status: string(status), BitkubOrderID: nullStr(bitkubID), RejectReason: nullStr(rejectReason), UpdatedAt: ts(s.clock.Now()), ID: id,
 	})
 	if err != nil {
 		return err

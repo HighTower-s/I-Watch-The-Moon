@@ -21,6 +21,7 @@ type FakeClock struct {
 type waiter struct {
 	at time.Time
 	ch chan time.Time
+	fn func()
 }
 
 func NewFakeClock(start time.Time) *FakeClock { return &FakeClock{now: start} }
@@ -39,24 +40,38 @@ func (c *FakeClock) After(d time.Duration) <-chan time.Time {
 		ch <- c.now
 		return ch
 	}
-	c.waiters = append(c.waiters, waiter{c.now.Add(d), ch})
+	c.waiters = append(c.waiters, waiter{at: c.now.Add(d), ch: ch})
 	return ch
+}
+
+// AfterFunc schedules f; Advance runs it inline, so a test sees its effect as soon as Advance returns.
+func (c *FakeClock) AfterFunc(d time.Duration, f func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.waiters = append(c.waiters, waiter{at: c.now.Add(d), fn: f})
 }
 
 // Advance moves time forward and fires every timer that is due.
 func (c *FakeClock) Advance(d time.Duration) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.now = c.now.Add(d)
+	var due []func()
 	keep := c.waiters[:0]
 	for _, w := range c.waiters {
-		if !w.at.After(c.now) {
-			w.ch <- c.now
-		} else {
+		switch {
+		case w.at.After(c.now):
 			keep = append(keep, w)
+		case w.fn != nil:
+			due = append(due, w.fn)
+		default:
+			w.ch <- c.now
 		}
 	}
 	c.waiters = keep
+	c.mu.Unlock()
+	for _, f := range due { // outside the lock: f may call Now
+		f()
+	}
 }
 
 // FakeStore keeps everything in memory. Set Err[method] to make that method fail, e.g. Err["InFlight"].
@@ -85,7 +100,7 @@ func (s *FakeStore) SaveAttempt(_ context.Context, a domain.Attempt) error {
 	return nil
 }
 
-func (s *FakeStore) UpdateAttempt(_ context.Context, id string, st domain.Status, bitkubID string) error {
+func (s *FakeStore) UpdateAttempt(_ context.Context, id string, st domain.Status, bitkubID, rejectReason string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.fail("UpdateAttempt"); err != nil {
@@ -96,6 +111,9 @@ func (s *FakeStore) UpdateAttempt(_ context.Context, id string, st domain.Status
 			s.AttemptList[i].Status = st
 			if bitkubID != "" {
 				s.AttemptList[i].BitkubOrderID = bitkubID
+			}
+			if rejectReason != "" {
+				s.AttemptList[i].RejectReason = rejectReason
 			}
 			return nil
 		}

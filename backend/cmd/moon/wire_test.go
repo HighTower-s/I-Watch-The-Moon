@@ -3,11 +3,15 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/shopspring/decimal"
 
+	"moon/internal/adapters/bitkub"
 	"moon/internal/adapters/httpapi"
 	"moon/internal/config"
 	"moon/internal/core/risk"
@@ -81,5 +85,34 @@ func TestStoreErrorFailsClosed(t *testing.T) {
 	spent, placed := sessionFuncs(store, cfg, func() time.Time { return time.Time{} })
 	if spent().LessThan(d("1000000000")) || placed() < 1000000 {
 		t.Fatalf("store error must look like an exhausted budget and order count: %s %d", spent(), placed())
+	}
+}
+
+// The T029 gate for the order routes: newServer must register them, and an unconnected session must stop a
+// preview and a confirm before anything reaches Bitkub.
+func TestOrderRoutesAreWiredAndStopWhenNotConnected(t *testing.T) {
+	hit := false
+	bk := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hit = true }))
+	defer bk.Close()
+	cfg := config.Config{FeeRate: d("0.0025"), PreviewTTL: 30 * time.Second}
+	store := testutil.NewFakeStore()
+	spent, placed := sessionFuncs(store, cfg, func() time.Time { return time.Time{} })
+	h, err := httpapi.NewHolder(spent, placed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := newServer(cfg, store, h, bitkub.New(bk.URL, nil), systemClock{})
+	if srv.Trader == nil || srv.Symbols == nil || srv.PreviewTTL != cfg.PreviewTTL {
+		t.Fatalf("order routes are not wired: %+v", srv)
+	}
+	for _, p := range []string{"/api/preview", "/api/orders"} {
+		w := httptest.NewRecorder()
+		srv.Routes().ServeHTTP(w, httptest.NewRequest("POST", p, strings.NewReader(`{"coin":"BTC","side":"buy","amount_thb":"100","preview_id":"x"}`)))
+		if w.Code == http.StatusNotFound || w.Code == http.StatusOK {
+			t.Fatalf("%s: %d %s", p, w.Code, w.Body)
+		}
+	}
+	if hit {
+		t.Fatal("a request reached Bitkub although nothing is connected")
 	}
 }

@@ -7,6 +7,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 UPDATE attempts
 SET status = sqlc.arg(status),
     bitkub_order_id = COALESCE(sqlc.narg(bitkub_order_id), bitkub_order_id),
+    reject_reason = COALESCE(sqlc.narg(reject_reason), reject_reason),
     updated_at = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(id);
 

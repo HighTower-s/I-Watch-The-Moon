@@ -20,7 +20,8 @@ No table holds a key or secret (Principle XI).
 - `created_at`, `coin` (e.g. `BTC`), `side` (`buy`|`sell`)
 - `amount_thb` (buys) or `amount_coin` (sells), `price` (decimal), `dry_run` (bool)
 - `bitkub_order_id` (nullable), `status`: `rejected` | `submitting` | `open` |
-  `partially_filled` | `filled` | `cancelled` | `failed` | `unknown` | `abandoned`
+  `partially_filled` | `filled` | `cancelled` | `failed` | `unknown` | `abandoned` | `simulated`
+  (`simulated` is a dry run that passed the guard; nothing was sent to Bitkub)
 - Previews are not stored; an attempt exists only once the user confirms.
 - `reject_reason` (nullable, English code) with the Thai text rendered at display time
 - `updated_at`

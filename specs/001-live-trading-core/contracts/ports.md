@@ -21,7 +21,7 @@ type Exchange interface {
 // Store: implemented by adapters/sqlite.
 type Store interface {
     SaveAttempt(ctx, Attempt) error
-    UpdateAttempt(ctx, id string, status Status, bitkubID string) error
+    UpdateAttempt(ctx, id string, status Status, bitkubID, rejectReason string) error
     SaveRiskResults(ctx, attemptID string, []RiskResult) error
     SaveFill(ctx, Fill) error
     SaveMismatch(ctx, Mismatch) error
@@ -31,7 +31,7 @@ type Store interface {
     NonTerminal(ctx) ([]Attempt, error)                // submitting, open, partially_filled, unknown
 }
 
-// Clock: now(), after(d). Fake in tests.
+// Clock: now(), after(d), afterFunc(d, f) (the order TTL cancel). Fake in tests; the fake runs afterFunc inline in Advance.
 // Session: read-only port used by core; implemented by httpapi's session holder.
 type Session interface {
     Budget() decimal.Decimal; PerOrderMax() decimal.Decimal; MaxOrders() int

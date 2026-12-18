@@ -74,17 +74,17 @@ func TestUpdateAttempt(t *testing.T) {
 	ctx := context.Background()
 	_ = s.SaveAttempt(ctx, attempt("a", "BTC", domain.Buy, domain.StatusSubmitting, false, t0))
 	clk.Advance(time.Minute)
-	if err := s.UpdateAttempt(ctx, "a", domain.StatusOpen, "77"); err != nil {
+	if err := s.UpdateAttempt(ctx, "a", domain.StatusOpen, "77", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpdateAttempt(ctx, "a", domain.StatusFilled, ""); err != nil { // empty id keeps "77"
+	if err := s.UpdateAttempt(ctx, "a", domain.StatusFailed, "", "bitkub_18"); err != nil { // empty id keeps "77", reason is stored
 		t.Fatal(err)
 	}
 	g, _ := s.Attempts(ctx, 1, time.Time{})
-	if g[0].Status != domain.StatusFilled || g[0].BitkubOrderID != "77" || !g[0].UpdatedAt.Equal(t0.Add(time.Minute)) {
+	if g[0].Status != domain.StatusFailed || g[0].RejectReason != "bitkub_18" || g[0].BitkubOrderID != "77" || !g[0].UpdatedAt.Equal(t0.Add(time.Minute)) {
 		t.Fatalf("update wrong: %+v", g[0])
 	}
-	if err := s.UpdateAttempt(ctx, "nope", domain.StatusOpen, ""); !errors.Is(err, domain.ErrNotFound) {
+	if err := s.UpdateAttempt(ctx, "nope", domain.StatusOpen, "", ""); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("want ErrNotFound, got %v", err)
 	}
 }

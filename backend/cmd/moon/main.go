@@ -54,8 +54,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	ex := bitkub.New("https://api.bitkub.com", nil)
-	srv := &httpapi.Server{Holder: holder, Balances: ex, SetCreds: ex.SetCredentials}
+	srv := newServer(cfg, store, holder, bitkub.New("https://api.bitkub.com", nil), systemClock{})
 
 	httpSrv := &http.Server{
 		Addr:              cfg.Listen,

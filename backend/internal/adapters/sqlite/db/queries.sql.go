@@ -265,13 +265,15 @@ const updateAttempt = `-- name: UpdateAttempt :execrows
 UPDATE attempts
 SET status = ?1,
     bitkub_order_id = COALESCE(?2, bitkub_order_id),
-    updated_at = ?3
-WHERE id = ?4
+    reject_reason = COALESCE(?3, reject_reason),
+    updated_at = ?4
+WHERE id = ?5
 `
 
 type UpdateAttemptParams struct {
 	Status        string
 	BitkubOrderID sql.NullString
+	RejectReason  sql.NullString
 	UpdatedAt     string
 	ID            string
 }
@@ -280,6 +282,7 @@ func (q *Queries) UpdateAttempt(ctx context.Context, arg UpdateAttemptParams) (i
 	result, err := q.db.ExecContext(ctx, updateAttempt,
 		arg.Status,
 		arg.BitkubOrderID,
+		arg.RejectReason,
 		arg.UpdatedAt,
 		arg.ID,
 	)

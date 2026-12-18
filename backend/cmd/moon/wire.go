@@ -7,7 +7,10 @@ import (
 
 	"github.com/shopspring/decimal"
 
+	"moon/internal/adapters/bitkub"
+	"moon/internal/adapters/httpapi"
 	"moon/internal/config"
+	"moon/internal/core/execution"
 	"moon/internal/core/risk"
 	"moon/internal/domain"
 )
@@ -17,6 +20,7 @@ type systemClock struct{}
 
 func (systemClock) Now() time.Time                         { return time.Now() }
 func (systemClock) After(d time.Duration) <-chan time.Time { return time.After(d) }
+func (systemClock) AfterFunc(d time.Duration, f func())    { time.AfterFunc(d, f) }
 
 // sessionFuncs wire Session.spent_thb and Session.orders_placed to risk.Spent and risk.OrdersPlaced over the
 // Store, counting only attempts made since the session began. On any store error they fail closed: the huge
@@ -44,4 +48,12 @@ func sessionFuncs(st domain.Store, cfg config.Config, since func() time.Time) (f
 		return n
 	}
 	return spent, placed
+}
+
+// newServer wires the order routes: the execution service (guard, sizing, store, exchange) behind the HTTP
+// handlers. Order routes exist only because this sets Trader.
+func newServer(cfg config.Config, st domain.Store, holder *httpapi.Holder, ex *bitkub.Client, clock domain.Clock) *httpapi.Server {
+	svc := &execution.Service{Ex: ex, Store: st, Clock: clock, Session: holder, Cfg: cfg}
+	return &httpapi.Server{Holder: holder, Balances: ex, SetCreds: ex.SetCredentials,
+		Trader: svc, Symbols: ex, PreviewTTL: cfg.PreviewTTL}
 }

@@ -28,7 +28,13 @@ type Server struct {
 	// Now defaults to time.Now.
 	Now func() time.Time
 
+	// Trader and Symbols enable the order routes; leave Trader nil and /api/preview and /api/orders do not exist.
+	Trader     Trader
+	Symbols    SymbolSource
+	PreviewTTL time.Duration
+
 	connectMu sync.Mutex
+	pv        previews
 }
 
 // Routes is the /api mux (contracts/http-api.md). Later phases add routes here.
@@ -38,6 +44,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/disconnect", s.disconnect)
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("GET /api/balances", s.balances)
+	s.registerOrderRoutes(mux)
 	return mux
 }
 

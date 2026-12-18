@@ -30,5 +30,6 @@ Rules:
 - Two codes name the kill switch: `kill_switch` is the risk-guard check recorded in `risk_results`; `kill_switch_on` is the API error returned by `/api/preview` and `/api/orders`.
 - In dry run, `POST /api/orders` and `/api/orders/{id}/cancel` never call Bitkub.
 - Error statuses: `400` for refused input and Bitkub refusals (`bad_request`, `invalid_session`, `no_withdraw_unconfirmed`, `bitkub_<code>`), `401 not_connected`, `403` from the guard, `409 already_connected` (connect while a session exists; disconnect first), `429 rate_limited` (Bitkub blocked the client for 30 s), `502 verify_failed` (Bitkub could not be reached or answered unreadably). Every error body is `{code, message_th}`.
+- `POST /api/orders` answers `{attempt_id, status, bitkub_order_id?, code?, message_th?}`: `200` for `open`, `filled`, `simulated` and `unknown` (the Thai text says the result is unknown), `403` with `code` = the guard check (`budget`, `price_moved`, ...) for `rejected`, `400` with `code` = `bitkub_<n>` for `failed`. An unknown or expired `preview_id` is `400 preview_expired`. `GET /api/symbols` lists tradable and non-tradable pairs; the UI offers only tradable ones.
 - Cancel and kill-switch endpoints work while the kill switch is on; `/api/orders` and `/api/preview`
   return `kill_switch_on`.

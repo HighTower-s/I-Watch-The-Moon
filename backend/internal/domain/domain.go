@@ -30,6 +30,8 @@ const (
 	StatusFailed          Status = "failed"
 	StatusUnknown         Status = "unknown"
 	StatusAbandoned       Status = "abandoned"
+	// StatusSimulated is a dry-run attempt: the whole path ran but nothing was sent to Bitkub (research D6).
+	StatusSimulated Status = "simulated"
 )
 
 // NonTerminal lists the statuses that can still change on Bitkub.
@@ -174,10 +176,13 @@ type ExchangeOrder struct {
 	Coin     string
 	Side     Side
 	Rate     decimal.Decimal
-	Amount   decimal.Decimal
-	Filled   decimal.Decimal
-	Status   Status
-	Time     time.Time
+	// Amount is the order size in Bitkub's unit: THB for a buy, coin for a sell. Filled is in the same unit.
+	Amount decimal.Decimal
+	Filled decimal.Decimal
+	// Fee is in THB. Status may be empty when the source (order history) does not say.
+	Fee    decimal.Decimal
+	Status Status
+	Time   time.Time
 }
 
 var (

@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS attempts (
     dry_run         INTEGER NOT NULL CHECK (dry_run IN (0, 1)),
     bitkub_order_id TEXT,
     status          TEXT NOT NULL CHECK (status IN ('rejected', 'submitting', 'open', 'partially_filled',
-                                                    'filled', 'cancelled', 'failed', 'unknown', 'abandoned')),
+                                                    'filled', 'cancelled', 'failed', 'unknown', 'abandoned', 'simulated')),
     reject_reason   TEXT,
     updated_at      TEXT NOT NULL
 );

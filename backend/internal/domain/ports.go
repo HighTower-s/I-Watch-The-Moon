@@ -24,8 +24,8 @@ type Exchange interface {
 // Store is implemented by adapters/sqlite. It holds history only, never secrets.
 type Store interface {
 	SaveAttempt(ctx context.Context, a Attempt) error
-	// UpdateAttempt sets the status; an empty bitkubID keeps the stored one. ErrNotFound if the id is unknown.
-	UpdateAttempt(ctx context.Context, id string, status Status, bitkubID string) error
+	// UpdateAttempt sets the status; an empty bitkubID or rejectReason keeps the stored one. ErrNotFound if the id is unknown.
+	UpdateAttempt(ctx context.Context, id string, status Status, bitkubID, rejectReason string) error
 	SaveRiskResults(ctx context.Context, attemptID string, rs []RiskResult) error
 	SaveFill(ctx context.Context, f Fill) error
 	SaveMismatch(ctx context.Context, m Mismatch) error
@@ -43,6 +43,8 @@ type Store interface {
 type Clock interface {
 	Now() time.Time
 	After(d time.Duration) <-chan time.Time
+	// AfterFunc runs f in its own goroutine once d has passed (the order TTL cancel). A restart loses it.
+	AfterFunc(d time.Duration, f func())
 }
 
 // Session is the read-only view core has of the running session.
