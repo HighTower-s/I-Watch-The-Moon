@@ -49,7 +49,7 @@ from Bitkub and records a mismatch.
 
 ## Symbol (memory cache, 5 min)
 
-- `sym`, `min_quote_size`, `quantity_step`, `price_step`, `tradable` (bool), `fetched_at`
+- `sym`, `min_quote_size`, `quantity_step` (recorded, not used for sizing: research H10), `price_step`, `base_scale` (`base_asset_scale`, coin decimals, hypothesis H10), `quote_scale` (`quote_asset_scale`, THB decimals, hypothesis H10), `tradable` (bool), `fetched_at`
 
 ## Ticker (memory, per request)
 

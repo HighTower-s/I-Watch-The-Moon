@@ -47,13 +47,17 @@ func (c *Client) Symbols(ctx context.Context) ([]domain.Symbol, error) {
 			MinQuoteSize decimal.Decimal `json:"min_quote_size"`
 			PriceStep    decimal.Decimal `json:"price_step"`
 			QuantityStep decimal.Decimal `json:"quantity_step"`
+			BaseScale    *int            `json:"base_asset_scale"`
+			QuoteScale   *int            `json:"quote_asset_scale"`
 		}
 		if json.Unmarshal(raw, &r) != nil || r.QuoteAsset != "THB" || !strings.HasSuffix(strings.ToUpper(r.Symbol), "_THB") ||
-			r.MinQuoteSize.IsNegative() || !r.PriceStep.IsPositive() || !r.QuantityStep.IsPositive() {
+			r.MinQuoteSize.IsNegative() || !r.PriceStep.IsPositive() || !r.QuantityStep.IsPositive() ||
+			r.BaseScale == nil || r.QuoteScale == nil || *r.BaseScale < 0 || *r.QuoteScale < 0 {
 			continue
 		}
 		out = append(out, domain.Symbol{
 			Sym: strings.ToLower(r.Symbol), MinQuoteSize: r.MinQuoteSize, QuantityStep: r.QuantityStep, PriceStep: r.PriceStep,
+			BaseScale: *r.BaseScale, QuoteScale: *r.QuoteScale,
 			Tradable: r.Status == "active" && !r.FreezeBuy && !r.FreezeSell, FetchedAt: now,
 		})
 	}

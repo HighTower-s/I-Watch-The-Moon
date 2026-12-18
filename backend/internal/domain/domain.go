@@ -107,10 +107,15 @@ type Balance struct {
 type Symbol struct {
 	Sym          string
 	MinQuoteSize decimal.Decimal
+	// QuantityStep is recorded as Bitkub reports it but NOT used for sizing: its meaning is unconfirmed (research H10).
 	QuantityStep decimal.Decimal
 	PriceStep    decimal.Decimal
-	Tradable     bool
-	FetchedAt    time.Time
+	// BaseScale is the decimals of a coin quantity (symbols `base_asset_scale`; hypothesis H10).
+	BaseScale int
+	// QuoteScale is the decimals of a THB amount (symbols `quote_asset_scale`; hypothesis H10).
+	QuoteScale int
+	Tradable   bool
+	FetchedAt  time.Time
 }
 
 // Ticker field names are hypothesis H8 until a public fixture confirms them.

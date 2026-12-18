@@ -40,7 +40,7 @@ func TestSymbolsFiltersToTHBAndMapsFields(t *testing.T) {
 	}
 	btc := got[by["btc_thb"]]
 	if !btc.Tradable || !btc.MinQuoteSize.Equal(decimal.NewFromInt(10)) || !btc.PriceStep.Equal(decimal.RequireFromString("0.01")) ||
-		!btc.QuantityStep.Equal(decimal.NewFromInt(1)) || btc.FetchedAt.IsZero() {
+		!btc.QuantityStep.Equal(decimal.NewFromInt(1)) || btc.BaseScale != 8 || btc.QuoteScale != 2 || btc.FetchedAt.IsZero() {
 		t.Fatalf("btc = %+v", btc)
 	}
 	if got[by["wan_thb"]].Tradable {
@@ -67,10 +67,21 @@ func TestSymbolsSkipsMalformedRowsButKeepsTheRest(t *testing.T) {
 	body := []byte(`{"error":0,"result":[
 	 {"symbol":"BAD_THB","quote_asset":"THB","status":"active","min_quote_size":"abc","price_step":"0.01","quantity_step":"1"},
 	 {"symbol":"ZERO_THB","quote_asset":"THB","status":"active","min_quote_size":10,"price_step":"0","quantity_step":"1"},
-	 {"symbol":"OK_THB","quote_asset":"THB","status":"active","min_quote_size":10,"price_step":"0.01","quantity_step":"1"}]}`)
+	 {"symbol":"OK_THB","quote_asset":"THB","status":"active","min_quote_size":10,"price_step":"0.01","quantity_step":"1","base_asset_scale":8,"quote_asset_scale":2}]}`)
 	var hits atomic.Int32
 	got, err := symbolsServer(t, &hits, body).Symbols(context.Background())
 	if err != nil || len(got) != 1 || got[0].Sym != "ok_thb" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
+func TestSymbolsSkipsRowsWithoutScales(t *testing.T) {
+	body := []byte(`{"error":0,"result":[
+	 {"symbol":"NOSCALE_THB","quote_asset":"THB","status":"active","min_quote_size":10,"price_step":"0.01","quantity_step":"1"},
+	 {"symbol":"NEG_THB","quote_asset":"THB","status":"active","min_quote_size":10,"price_step":"0.01","quantity_step":"1","base_asset_scale":-1,"quote_asset_scale":2}]}`)
+	var hits atomic.Int32
+	got, err := symbolsServer(t, &hits, body).Symbols(context.Background())
+	if err != nil || len(got) != 0 {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 }
