@@ -26,26 +26,28 @@ type Params struct {
 // It implements domain.Session. Nothing here is written anywhere. Not connected means fail closed:
 // kill switch on, zero budget, zero orders.
 type Holder struct {
-	spent func() decimal.Decimal
-	token string
+	spent  func() decimal.Decimal
+	placed func() int
+	token  string
 
 	mu          sync.RWMutex
 	connected   bool
 	connectedAt time.Time
 	p           Params
 	key, sec    secret.Secret
-	placed      int
+	reconciled  time.Time
 	kill        bool
 }
 
-// NewHolder creates a disconnected holder with a fresh page token. spent computes Session.spent_thb; main wires
-// it to risk.Spent over attempts loaded from the Store (a function because risk lands in Phase 4).
-func NewHolder(spent func() decimal.Decimal) (*Holder, error) {
+// NewHolder creates a disconnected holder with a fresh page token. spent and placed compute Session.spent_thb and
+// Session.orders_placed; main wires them to risk.Spent and risk.OrdersPlaced over attempts loaded from the Store
+// (functions because risk lands in Phase 4).
+func NewHolder(spent func() decimal.Decimal, placed func() int) (*Holder, error) {
 	tok, err := NewToken()
 	if err != nil {
 		return nil, err
 	}
-	return &Holder{spent: spent, token: tok}, nil
+	return &Holder{spent: spent, placed: placed, token: tok}, nil
 }
 
 // PageToken is injected into index.html by IndexHandler and checked by Guard. Never put it in an API response.
@@ -61,7 +63,7 @@ func (h *Holder) Connect(p Params, key, sec secret.Secret, at time.Time) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.connected, h.connectedAt, h.p, h.key, h.sec, h.placed, h.kill = true, at, p, key, sec, 0, false
+	h.connected, h.connectedAt, h.p, h.key, h.sec, h.reconciled, h.kill = true, at, p, key, sec, time.Time{}, false
 	return nil
 }
 
@@ -69,7 +71,7 @@ func (h *Holder) Connect(p Params, key, sec secret.Secret, at time.Time) error {
 func (h *Holder) Disconnect() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.connected, h.p, h.key, h.sec, h.placed, h.kill = false, Params{}, secret.Secret{}, secret.Secret{}, 0, false
+	h.connected, h.p, h.key, h.sec, h.reconciled, h.kill = false, Params{}, secret.Secret{}, secret.Secret{}, time.Time{}, false
 }
 
 func (h *Holder) Connected() bool {
@@ -105,10 +107,19 @@ func (h *Holder) MaxOrders() int {
 
 func (h *Holder) Spent() decimal.Decimal { return h.spent() }
 
-func (h *Holder) OrdersPlaced() int {
+func (h *Holder) OrdersPlaced() int { return h.placed() }
+
+func (h *Holder) ReconciledAt() time.Time {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	return h.placed
+	return h.reconciled
+}
+
+// SetReconciledAt is called after each successful reconciliation run.
+func (h *Holder) SetReconciledAt(t time.Time) {
+	h.mu.Lock()
+	h.reconciled = t
+	h.mu.Unlock()
 }
 
 func (h *Holder) KillSwitch() bool {
@@ -129,24 +140,23 @@ func (h *Holder) SetKillSwitch(on bool) {
 	h.mu.Unlock()
 }
 
-// RecordOrder counts a live attempt that reached `submitting` (Session.orders_placed).
-func (h *Holder) RecordOrder() {
-	h.mu.Lock()
-	h.placed++
-	h.mu.Unlock()
-}
-
 // MarshalJSON is the /api/state view: limits and counters only, no credentials, no page token.
 func (h *Holder) MarshalJSON() ([]byte, error) {
+	var reconciled *string
+	if t := h.ReconciledAt(); !t.IsZero() {
+		s := t.UTC().Format(time.RFC3339)
+		reconciled = &s
+	}
 	return json.Marshal(struct {
-		Connected    bool   `json:"connected"`
-		KillSwitch   bool   `json:"kill_switch"`
-		DryRun       bool   `json:"dry_run"`
-		BudgetTHB    string `json:"budget_thb"`
-		SpentTHB     string `json:"spent_thb"`
-		OrdersPlaced int    `json:"orders_placed"`
-		MaxOrders    int    `json:"max_orders"`
-	}{h.Connected(), h.KillSwitch(), h.DryRun(), h.Budget().String(), h.Spent().String(), h.OrdersPlaced(), h.MaxOrders()})
+		Connected    bool    `json:"connected"`
+		KillSwitch   bool    `json:"kill_switch"`
+		DryRun       bool    `json:"dry_run"`
+		BudgetTHB    string  `json:"budget_thb"`
+		SpentTHB     string  `json:"spent_thb"`
+		OrdersPlaced int     `json:"orders_placed"`
+		MaxOrders    int     `json:"max_orders"`
+		ReconciledAt *string `json:"reconciled_at"`
+	}{h.Connected(), h.KillSwitch(), h.DryRun(), h.Budget().String(), h.Spent().String(), h.OrdersPlaced(), h.MaxOrders(), reconciled})
 }
 
 // fmt cannot call Secret.String on unexported fields, so without these `%v` of a Holder would print the key.

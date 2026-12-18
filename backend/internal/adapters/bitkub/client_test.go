@@ -106,6 +106,7 @@ func TestErrorMapping(t *testing.T) {
 		{"v3 numeric", 200, `{"error":18}`, "bitkub_18"},
 		{"v3 bad key", 200, `{"error":3}`, "bitkub_3"},
 		{"v4 code", 400, `{"code":"A1001-CW","message":"no permission"}`, "bitkub_A1001-CW"},
+		{"v4 code on 200", 200, `{"code":"V1004-CW","message":"expired"}`, "bitkub_V1004-CW"},
 		{"429", 429, ``, "rate_limited"},
 	}
 	for _, tc := range tests {

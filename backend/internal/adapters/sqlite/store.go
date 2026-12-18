@@ -136,6 +136,46 @@ func (s *Store) InFlight(ctx context.Context, coin string, side domain.Side) (bo
 	return n > 0, err
 }
 
+func (s *Store) NonTerminal(ctx context.Context) ([]domain.Attempt, error) {
+	rows, err := s.q.ListNonTerminalAttempts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Attempt, 0, len(rows))
+	for _, r := range rows {
+		a, err := toAttempt(r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, nil
+}
+
+func (s *Store) Fills(ctx context.Context, attemptID string) ([]domain.Fill, error) {
+	rows, err := s.q.ListFillsByAttempt(ctx, attemptID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Fill, 0, len(rows))
+	for _, r := range rows {
+		f := domain.Fill{ID: r.ID, AttemptID: r.AttemptID}
+		for _, p := range []struct {
+			in  string
+			out *decimal.Decimal
+		}{{r.Quantity, &f.Quantity}, {r.Price, &f.Price}, {r.FeeThb, &f.FeeTHB}} {
+			if *p.out, err = decimal.NewFromString(p.in); err != nil {
+				return nil, fmt.Errorf("fill %s: bad decimal %q: %w", r.ID, p.in, err)
+			}
+		}
+		if f.FilledAt, err = parseTime(r.FilledAt); err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, nil
+}
+
 func toAttempt(r sqlcdb.Attempt) (domain.Attempt, error) {
 	var err error
 	a := domain.Attempt{

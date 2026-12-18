@@ -200,8 +200,8 @@ func (c *Client) admit(ctx context.Context, g group) error {
 	return c.limiters[g].Wait(ctx)
 }
 
-// apiError maps v3 `{"error":N}` and v4 `{"code":"...","message":"..."}` bodies. For v4 the success shape is
-// unconfirmed, so a v4 error is recognised only with an HTTP status >= 400 (re-check against the Phase 3 fixture).
+// apiError maps v3 `{"error":N}` and v4 `{"code":"...","message":"..."}` bodies. v4 success is
+// `{"code":"0","message":"success","data":...}` (rest-v4.md), so any other code is an error.
 func apiError(status int, data []byte) *domain.ExchangeError {
 	var e struct {
 		Error   json.Number `json:"error"`
@@ -214,7 +214,7 @@ func apiError(status int, data []byte) *domain.ExchangeError {
 	if n, err := e.Error.Int64(); err == nil && n != 0 {
 		return &domain.ExchangeError{Code: "bitkub_" + strconv.FormatInt(n, 10), Message: "Bitkub error " + strconv.FormatInt(n, 10)}
 	}
-	if e.Code != "" && status >= 400 {
+	if e.Code != "" && e.Code != "0" {
 		return &domain.ExchangeError{Code: "bitkub_" + e.Code, Message: e.Message}
 	}
 	return nil

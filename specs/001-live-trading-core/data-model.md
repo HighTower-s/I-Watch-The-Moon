@@ -6,11 +6,12 @@ No table holds a key or secret (Principle XI).
 ## Session (memory only)
 
 - `budget_thb` (decimal, > 0), `per_order_max_thb` (decimal, > 0), `max_orders` (int, >= 1)
-- `spent_thb` (decimal, >= 0): derived from attempts. Counts `submitting`, `open` and `unknown` buys at full order value plus estimated fee (`fee_rate`); a `partially_filled` buy counts the filled value plus its fee and, while still open, the unfilled remainder; cancelling releases only the unfilled part; `abandoned`, `rejected`, `failed` and all dry-run attempts count zero.
+- `spent_thb` (decimal, >= 0): derived from attempts and their fills (`Store.Fills`). Canonical rule: for a buy, spent = filled value + fee on filled value (`fee_rate` x filled value) + (unfilled remainder + estimated fee) while the attempt is `submitting`, `open`, `partially_filled` or `unknown`; on cancel only the filled part remains; `abandoned`, `rejected`, `failed` and all dry-run attempts count zero.
 - Access: the `Session` port's `Spent()` calls `risk.Spent` over attempts loaded from the Store.
-- `orders_placed` (int, live attempts that reached `submitting`)
+- `orders_placed` (int): derived from attempts like `spent_thb` (`risk.OrdersPlaced`). Counts attempts that were or may have been sent to Bitkub: `submitting`, `open`, `partially_filled`, `filled`, `cancelled`, `unknown`. Guard rejections (`rejected`), `failed`, `abandoned` and dry runs are excluded.
 - `page_token` (random per process, memory only, served to same-origin page loads)
 - `kill_switch` (bool), `dry_run` (bool), `connected_at`
+- `reconciled_at` (time; zero value = never reconciled since connect). Set by each successful reconciliation run, reset on connect and disconnect. A buy is blocked (check `reconciled`) when it is zero or older than `Config.reconcile_max_age`.
 - Credentials: `api_key`, `api_secret` (never persisted, never logged, never returned)
 
 ## OrderAttempt (table `attempts`)
@@ -69,4 +70,4 @@ from Bitkub and records a mismatch.
 
 - `fee_rate` (required, decimal), `freshness_limit` (default 10s), `order_ttl` (default 60s), `preview_ttl` (default 30s, hypothesis),
   `max_spread_pct` (default 1.0, hypothesis), `min_quote_volume_thb` (default 1000000, hypothesis),
-  `reconcile_interval` (default 5m), `listen` (fixed `127.0.0.1:<port>`; other hosts rejected at startup)
+  `reconcile_interval` (default 5m), `reconcile_max_age` (default 2 x `reconcile_interval`, hypothesis), `listen` (fixed `127.0.0.1:<port>`; other hosts rejected at startup)

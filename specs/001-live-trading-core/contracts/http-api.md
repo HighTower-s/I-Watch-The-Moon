@@ -26,7 +26,8 @@ Money fields are strings.
 Rules:
 - A `preview_id` expires after `preview_ttl` (default 30 s); `POST /api/orders` re-fetches the price and re-runs the
   risk guard. A buy is rejected with `price_moved` if the new best ask is above the previewed price; a sell if the new best bid is below it. A repeated confirm of the same `preview_id` returns the first result.
-- Every endpoint except `/api/connect` and `/api/state` returns `401 not_connected` before a key is verified.
+- Every endpoint except `/api/connect`, `/api/state` and `/api/disconnect` returns `401 not_connected` before a key is verified. `/api/disconnect` returns 200 `{connected:false}` when already disconnected.
+- Two codes name the kill switch: `kill_switch` is the risk-guard check recorded in `risk_results`; `kill_switch_on` is the API error returned by `/api/preview` and `/api/orders`.
 - In dry run, `POST /api/orders` and `/api/orders/{id}/cancel` never call Bitkub.
 - Cancel and kill-switch endpoints work while the kill switch is on; `/api/orders` and `/api/preview`
   return `kill_switch_on`.

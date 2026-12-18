@@ -2,12 +2,7 @@
 package archtest
 
 import (
-	"go/parser"
-	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"strconv"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -18,45 +13,37 @@ func forbidden(path string) bool {
 		path == "moon/internal/adapters" || strings.HasPrefix(path, "moon/internal/adapters/")
 }
 
-// violations lists "file: import" for every forbidden import under root.
-func violations(t *testing.T, root string) []string {
+// violations lists every forbidden package among the direct and transitive dependencies (tests included)
+// of the given go list patterns, which are relative to the backend module.
+func violations(t *testing.T, patterns ...string) []string {
 	t.Helper()
-	var out []string
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") {
-			return err
-		}
-		f, err := parser.ParseFile(token.NewFileSet(), p, nil, parser.ImportsOnly)
-		if err != nil {
-			return err
-		}
-		for _, imp := range f.Imports {
-			if path, _ := strconv.Unquote(imp.Path.Value); forbidden(path) {
-				out = append(out, p+": "+path)
-			}
-		}
-		return nil
-	})
+	cmd := exec.Command("go", append([]string{"list", "-deps", "-test", "-f", "{{.ImportPath}}"}, patterns...)...)
+	cmd.Dir = "../.."
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("go list %v: %v", patterns, err)
 	}
-	return out
+	var bad []string
+	for _, p := range strings.Fields(string(out)) {
+		if forbidden(p) {
+			bad = append(bad, p)
+		}
+	}
+	return bad
 }
 
 func TestCoreImports(t *testing.T) {
-	if v := violations(t, filepath.Join("..", "core")); len(v) > 0 {
-		t.Fatalf("core must not import net/http, modernc.org/sqlite or adapters:\n%s", strings.Join(v, "\n"))
+	if v := violations(t, "./internal/core/..."); len(v) > 0 {
+		t.Fatalf("core must not depend on net/http, modernc.org/sqlite or adapters:\n%s", strings.Join(v, "\n"))
 	}
 }
 
-// The check itself must catch each forbidden import.
+// The check itself must catch a direct import and one that arrives through another package.
 func TestCoreImportsDetects(t *testing.T) {
-	dir := t.TempDir()
-	src := "package x\nimport (\n_ \"net/http\"\n_ \"modernc.org/sqlite\"\n_ \"moon/internal/adapters/bitkub\"\n_ \"fmt\"\n)\n"
-	if err := os.WriteFile(filepath.Join(dir, "x.go"), []byte(src), 0o600); err != nil {
-		t.Fatal(err)
+	if v := violations(t, "./internal/archtest/testdata/direct"); len(v) == 0 {
+		t.Error("direct net/http import not detected")
 	}
-	if got := len(violations(t, dir)); got != 3 {
-		t.Fatalf("want 3 violations, got %d", got)
+	if v := violations(t, "./internal/archtest/testdata/indirect"); len(v) == 0 {
+		t.Error("transitive import not detected")
 	}
 }

@@ -26,6 +26,8 @@ type Config struct {
 	PreviewTTL time.Duration
 	// ReconcileInterval is the period of the periodic reconciliation with Bitkub.
 	ReconcileInterval time.Duration
+	// ReconcileMaxAge is how old the last reconciliation may be before buys are blocked (hypothesis; default 2 x ReconcileInterval).
+	ReconcileMaxAge time.Duration
 	// MaxSpreadPct is the widest (ask-bid)/ask, in percent, a coin may have to count as liquid (hypothesis H7).
 	MaxSpreadPct decimal.Decimal
 	// MinQuoteVolumeTHB is the smallest 24h THB volume a coin may have to count as liquid (hypothesis H7).
@@ -41,6 +43,7 @@ type file struct {
 	OrderTTL          *string          `json:"order_ttl"`
 	PreviewTTL        *string          `json:"preview_ttl"`
 	ReconcileInterval *string          `json:"reconcile_interval"`
+	ReconcileMaxAge   *string          `json:"reconcile_max_age"`
 	MaxSpreadPct      *decimal.Decimal `json:"max_spread_pct"`
 	MinQuoteVolumeTHB *decimal.Decimal `json:"min_quote_volume_thb"`
 	Listen            *string          `json:"listen"`
@@ -96,6 +99,7 @@ func Parse(r io.Reader) (Config, error) {
 		{"order_ttl", in.OrderTTL, &c.OrderTTL},
 		{"preview_ttl", in.PreviewTTL, &c.PreviewTTL},
 		{"reconcile_interval", in.ReconcileInterval, &c.ReconcileInterval},
+		{"reconcile_max_age", in.ReconcileMaxAge, &c.ReconcileMaxAge},
 	} {
 		if d.in == nil {
 			continue
@@ -105,6 +109,10 @@ func Parse(r io.Reader) (Config, error) {
 			return Config{}, fmt.Errorf("%s must be a positive duration such as \"10s\"", d.name)
 		}
 		*d.out = v
+	}
+
+	if in.ReconcileMaxAge == nil {
+		c.ReconcileMaxAge = 2 * c.ReconcileInterval
 	}
 
 	if in.MaxSpreadPct != nil {

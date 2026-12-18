@@ -109,6 +109,47 @@ func TestInFlight(t *testing.T) {
 	check("ETH", domain.Buy, false, "other coin")
 }
 
+func TestNonTerminalIsOldestFirstAndIncludesDryRunFlag(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	_ = s.SaveAttempt(ctx, attempt("late", "ETH", domain.Buy, domain.StatusOpen, false, t0.Add(time.Minute)))
+	_ = s.SaveAttempt(ctx, attempt("early", "BTC", domain.Sell, domain.StatusUnknown, false, t0))
+	_ = s.SaveAttempt(ctx, attempt("done", "BTC", domain.Buy, domain.StatusFilled, false, t0))
+	_ = s.SaveAttempt(ctx, attempt("gone", "BTC", domain.Buy, domain.StatusAbandoned, false, t0))
+	_ = s.SaveAttempt(ctx, attempt("part", "BTC", domain.Buy, domain.StatusPartiallyFilled, false, t0.Add(2*time.Minute)))
+	got, err := s.NonTerminal(ctx)
+	if err != nil || len(got) != 3 || got[0].ID != "early" || got[1].ID != "late" || got[2].ID != "part" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
+func TestFillsRoundTripOldestFirstPerAttempt(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	_ = s.SaveAttempt(ctx, attempt("a", "BTC", domain.Buy, domain.StatusPartiallyFilled, false, t0))
+	_ = s.SaveAttempt(ctx, attempt("b", "BTC", domain.Buy, domain.StatusFilled, false, t0))
+	mk := func(id, att, q string, at time.Time) domain.Fill {
+		return domain.Fill{ID: id, AttemptID: att, Quantity: decimal.RequireFromString(q), Price: decimal.RequireFromString("1500000.25"),
+			FeeTHB: decimal.RequireFromString("0.37"), FilledAt: at}
+	}
+	for _, f := range []domain.Fill{mk("f2", "a", "0.002", t0.Add(time.Second)), mk("f1", "a", "0.001", t0), mk("f3", "b", "5", t0)} {
+		if err := s.SaveFill(ctx, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.Fills(ctx, "a")
+	if err != nil || len(got) != 2 || got[0].ID != "f1" || got[1].ID != "f2" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if !got[0].Quantity.Equal(decimal.RequireFromString("0.001")) || !got[0].Price.Equal(decimal.RequireFromString("1500000.25")) ||
+		!got[0].FeeTHB.Equal(decimal.RequireFromString("0.37")) || !got[0].FilledAt.Equal(t0) {
+		t.Fatalf("fill differs: %+v", got[0])
+	}
+	if none, err := s.Fills(ctx, "nope"); err != nil || len(none) != 0 {
+		t.Fatalf("unknown attempt: %v %v", none, err)
+	}
+}
+
 func TestRiskFillsMismatchesAreStored(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()

@@ -33,6 +33,10 @@ type Store interface {
 	Attempts(ctx context.Context, limit int, before time.Time) ([]Attempt, error)
 	// InFlight reports a live (not dry-run) non-terminal attempt on the coin and side.
 	InFlight(ctx context.Context, coin string, side Side) (bool, error)
+	// Fills returns the recorded fills of one attempt, oldest first (risk.Spent counts partial fills).
+	Fills(ctx context.Context, attemptID string) ([]Fill, error)
+	// NonTerminal returns every attempt that can still change on Bitkub, oldest first.
+	NonTerminal(ctx context.Context) ([]Attempt, error)
 }
 
 // Clock lets tests control time.
@@ -47,7 +51,11 @@ type Session interface {
 	PerOrderMax() decimal.Decimal
 	MaxOrders() int
 	Spent() decimal.Decimal
+	// OrdersPlaced is derived from attempts (risk.OrdersPlaced), like Spent.
 	OrdersPlaced() int
 	KillSwitch() bool
 	DryRun() bool
+	// ReconciledAt is the last successful reconciliation since connect; the zero time means never.
+	// risk.Check blocks buys when it is zero or older than Config.ReconcileMaxAge (Principle II).
+	ReconciledAt() time.Time
 }

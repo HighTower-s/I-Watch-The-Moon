@@ -227,6 +227,40 @@ func (q *Queries) ListAttemptsByCoin(ctx context.Context, coin string) ([]Attemp
 	return items, nil
 }
 
+const listFillsByAttempt = `-- name: ListFillsByAttempt :many
+SELECT id, attempt_id, quantity, price, fee_thb, filled_at FROM fills WHERE attempt_id = ? ORDER BY filled_at, id
+`
+
+func (q *Queries) ListFillsByAttempt(ctx context.Context, attemptID string) ([]Fill, error) {
+	rows, err := q.db.QueryContext(ctx, listFillsByAttempt, attemptID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Fill
+	for rows.Next() {
+		var i Fill
+		if err := rows.Scan(
+			&i.ID,
+			&i.AttemptID,
+			&i.Quantity,
+			&i.Price,
+			&i.FeeThb,
+			&i.FilledAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNonTerminalAttempts = `-- name: ListNonTerminalAttempts :many
 SELECT id, created_at, coin, side, amount_thb, amount_coin, price, dry_run, bitkub_order_id, status, reject_reason, updated_at FROM attempts WHERE status IN ('submitting', 'open', 'partially_filled', 'unknown') ORDER BY created_at
 `

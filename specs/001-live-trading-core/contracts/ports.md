@@ -1,6 +1,6 @@
 # Ports (Go interfaces owned by `core`, implemented by `adapters`)
 
-Core packages import only `internal/domain` and the standard library. Method names are indicative; types are
+Core packages import only `internal/domain`, the standard library and `shopspring/decimal`. Method names are indicative; types are
 `domain` types with `decimal.Decimal` for money.
 
 ```go
@@ -27,6 +27,8 @@ type Store interface {
     SaveMismatch(ctx, Mismatch) error
     Attempts(ctx, limit int, before time.Time) ([]Attempt, error)
     InFlight(ctx, coin string, side Side) (bool, error)
+    Fills(ctx, attemptID string) ([]Fill, error)       // for risk.Spent (partial fills)
+    NonTerminal(ctx) ([]Attempt, error)                // submitting, open, partially_filled, unknown
 }
 
 // Clock: now(), after(d). Fake in tests.
@@ -34,7 +36,9 @@ type Store interface {
 type Session interface {
     Budget() decimal.Decimal; PerOrderMax() decimal.Decimal; MaxOrders() int
     Spent() decimal.Decimal; // calls risk.Spent over attempts loaded from the Store
-     OrdersPlaced() int; KillSwitch() bool; DryRun() bool
+     OrdersPlaced() int  // derived from attempts (risk.OrdersPlaced), like Spent
+    KillSwitch() bool; DryRun() bool
+    ReconciledAt() time.Time // zero = never since connect; risk blocks buys when zero or older than Config.reconcile_max_age
 }
 ```
 

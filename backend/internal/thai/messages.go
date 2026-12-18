@@ -10,6 +10,7 @@ var BitkubCodes = []string{"3", "5", "6", "8", "11", "13", "14", "15", "18", "21
 
 var messages = map[string]string{
 	// Risk guard reasons (one per domain.Check, plus the two liquidity reasons).
+	// "kill_switch" is the recorded risk check; "kill_switch_on" (below) is the API error for /api/preview and /api/orders.
 	"kill_switch":        "สวิตช์ฉุกเฉินเปิดอยู่ จึงไม่สั่งซื้อ",
 	"budget":             "เกินงบประมาณของรอบนี้",
 	"per_order_max":      "เกินวงเงินสูงสุดต่อคำสั่ง",

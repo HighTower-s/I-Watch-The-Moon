@@ -31,7 +31,7 @@ func params() Params {
 
 func connected(t *testing.T) *Holder {
 	t.Helper()
-	h, err := NewHolder(func() decimal.Decimal { return d("12.5") })
+	h, err := NewHolder(func() decimal.Decimal { return d("12.5") }, func() int { return 3 })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,19 +46,34 @@ var _ domain.Session = (*Holder)(nil)
 func TestHolderImplementsSession(t *testing.T) {
 	h := connected(t)
 	if !h.Budget().Equal(d("1000")) || !h.PerOrderMax().Equal(d("200")) || h.MaxOrders() != 5 ||
-		!h.Spent().Equal(d("12.5")) || h.OrdersPlaced() != 0 || h.KillSwitch() || !h.DryRun() {
+		!h.Spent().Equal(d("12.5")) || h.OrdersPlaced() != 3 || h.KillSwitch() || !h.DryRun() || !h.ReconciledAt().IsZero() {
 		t.Fatal("session values wrong")
 	}
-	h.RecordOrder()
-	h.RecordOrder()
 	h.SetKillSwitch(true)
-	if h.OrdersPlaced() != 2 || !h.KillSwitch() {
-		t.Fatal("RecordOrder or SetKillSwitch did not stick")
+	if !h.KillSwitch() {
+		t.Fatal("SetKillSwitch did not stick")
+	}
+}
+
+func TestReconciledAtIsZeroSinceConnect(t *testing.T) {
+	h := connected(t)
+	at := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	h.SetReconciledAt(at)
+	if !h.ReconciledAt().Equal(at) {
+		t.Fatal("SetReconciledAt did not stick")
+	}
+	if err := h.Connect(params(), secret.New(apiKey), secret.New(apiSecret), time.Now()); err != nil || !h.ReconciledAt().IsZero() {
+		t.Fatalf("a new connect must reset reconciled_at (err %v)", err)
+	}
+	h.SetReconciledAt(at)
+	h.Disconnect()
+	if !h.ReconciledAt().IsZero() {
+		t.Fatal("disconnect must reset reconciled_at")
 	}
 }
 
 func TestNotConnectedFailsClosed(t *testing.T) {
-	h, _ := NewHolder(func() decimal.Decimal { return decimal.Zero })
+	h, _ := NewHolder(func() decimal.Decimal { return decimal.Zero }, func() int { return 0 })
 	if h.Connected() || !h.KillSwitch() || h.Budget().IsPositive() || h.MaxOrders() != 0 {
 		t.Fatal("a disconnected holder must look like kill switch on, zero budget")
 	}
@@ -80,12 +95,12 @@ func TestConnectValidatesParams(t *testing.T) {
 		{Budget: d("10"), PerOrderMax: d("1"), MaxOrders: 0},
 	}
 	for i, p := range bad {
-		h, _ := NewHolder(func() decimal.Decimal { return decimal.Zero })
+		h, _ := NewHolder(func() decimal.Decimal { return decimal.Zero }, func() int { return 0 })
 		if err := h.Connect(p, secret.New("k"), secret.New("s"), time.Now()); !errors.Is(err, ErrInvalidSession) || h.Connected() {
 			t.Errorf("case %d: err=%v connected=%v", i, err, h.Connected())
 		}
 	}
-	h, _ := NewHolder(func() decimal.Decimal { return decimal.Zero })
+	h, _ := NewHolder(func() decimal.Decimal { return decimal.Zero }, func() int { return 0 })
 	if err := h.Connect(params(), secret.Secret{}, secret.New("s"), time.Now()); err == nil {
 		t.Error("empty key accepted")
 	}
@@ -132,7 +147,6 @@ func TestNothingIsWrittenToDisk(t *testing.T) {
 	t.Setenv("TMP", dir)
 
 	h := connected(t)
-	h.RecordOrder()
 	_, _ = json.Marshal(h)
 	h.Disconnect()
 	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
@@ -152,8 +166,8 @@ func TestNothingIsWrittenToDisk(t *testing.T) {
 }
 
 func TestPageTokenIsStablePerHolderAndRandomAcrossHolders(t *testing.T) {
-	a, _ := NewHolder(func() decimal.Decimal { return decimal.Zero })
-	b, _ := NewHolder(func() decimal.Decimal { return decimal.Zero })
+	a, _ := NewHolder(func() decimal.Decimal { return decimal.Zero }, func() int { return 0 })
+	b, _ := NewHolder(func() decimal.Decimal { return decimal.Zero }, func() int { return 0 })
 	if a.PageToken() == "" || a.PageToken() != a.PageToken() || a.PageToken() == b.PageToken() {
 		t.Fatal("token not stable/random")
 	}

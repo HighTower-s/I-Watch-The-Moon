@@ -22,7 +22,7 @@ func TestDefaults(t *testing.T) {
 		t.Errorf("fee_rate = %s", c.FeeRate)
 	}
 	if c.FreshnessLimit != 10*time.Second || c.OrderTTL != 60*time.Second ||
-		c.PreviewTTL != 30*time.Second || c.ReconcileInterval != 5*time.Minute {
+		c.PreviewTTL != 30*time.Second || c.ReconcileInterval != 5*time.Minute || c.ReconcileMaxAge != 10*time.Minute {
 		t.Errorf("duration defaults wrong: %+v", c)
 	}
 	if !c.MaxSpreadPct.Equal(decimal.NewFromInt(1)) || !c.MinQuoteVolumeTHB.Equal(decimal.NewFromInt(1000000)) {
@@ -35,12 +35,12 @@ func TestDefaults(t *testing.T) {
 
 func TestOverrides(t *testing.T) {
 	c, err := parse(t, `{"fee_rate":"0.0025","freshness_limit":"5s","order_ttl":"90s","preview_ttl":"15s",
-		"reconcile_interval":"1m","max_spread_pct":"0.5","min_quote_volume_thb":"2000000","listen":"127.0.0.1:9000"}`)
+		"reconcile_interval":"1m","reconcile_max_age":"7m","max_spread_pct":"0.5","min_quote_volume_thb":"2000000","listen":"127.0.0.1:9000"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if c.FreshnessLimit != 5*time.Second || c.OrderTTL != 90*time.Second || c.PreviewTTL != 15*time.Second ||
-		c.ReconcileInterval != time.Minute || c.Listen != "127.0.0.1:9000" ||
+		c.ReconcileInterval != time.Minute || c.ReconcileMaxAge != 7*time.Minute || c.Listen != "127.0.0.1:9000" ||
 		!c.MaxSpreadPct.Equal(decimal.RequireFromString("0.5")) {
 		t.Errorf("overrides not applied: %+v", c)
 	}

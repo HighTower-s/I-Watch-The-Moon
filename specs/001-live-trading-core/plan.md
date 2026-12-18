@@ -54,7 +54,7 @@ history, kill switch, mismatches).
 - **VII Idempotent execution**: client ID on every order; uncertain results go through the recovery flow in
   research D10 before any retry; no automatic resend.
 - **VIII Money correctness**: `decimal` only; entry price from best ask, exit from best bid; no indicators here.
-- **IX Ports and adapters**: `core/*` imports only `domain` and the stdlib, never `net/http`, the SQLite driver or
+- **IX Ports and adapters**: `core/*` imports only `domain`, the stdlib and `shopspring/decimal`, never `net/http`, the SQLite driver or
   the Bitkub client; enforced by `TestCoreImports` (see Project Structure).
 - **X Test-first**: tasks put tests before code for risk, sizing, execution, positions and reconciliation, with
   rejection, partial fill and uncertain-result cases.

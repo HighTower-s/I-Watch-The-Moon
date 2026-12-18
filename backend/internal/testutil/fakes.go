@@ -63,7 +63,7 @@ type FakeStore struct {
 	Err         map[string]error
 	AttemptList []domain.Attempt
 	Risk        map[string][]domain.RiskResult
-	Fills       []domain.Fill
+	FillList    []domain.Fill
 	Mismatches  []domain.Mismatch
 }
 
@@ -117,7 +117,7 @@ func (s *FakeStore) SaveFill(_ context.Context, f domain.Fill) error {
 	if err := s.fail("SaveFill"); err != nil {
 		return err
 	}
-	s.Fills = append(s.Fills, f)
+	s.FillList = append(s.FillList, f)
 	return nil
 }
 
@@ -164,6 +164,40 @@ func (s *FakeStore) InFlight(_ context.Context, coin string, side domain.Side) (
 		}
 	}
 	return false, nil
+}
+
+// Fills returns the fills recorded for one attempt, in the order they were saved.
+func (s *FakeStore) Fills(_ context.Context, attemptID string) ([]domain.Fill, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.fail("Fills"); err != nil {
+		return nil, err
+	}
+	var out []domain.Fill
+	for _, f := range s.FillList {
+		if f.AttemptID == attemptID {
+			out = append(out, f)
+		}
+	}
+	return out, nil
+}
+
+// NonTerminal returns attempts that can still change, oldest first (insertion order).
+func (s *FakeStore) NonTerminal(_ context.Context) ([]domain.Attempt, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.fail("NonTerminal"); err != nil {
+		return nil, err
+	}
+	var out []domain.Attempt
+	for _, a := range s.AttemptList {
+		for _, st := range domain.NonTerminal {
+			if a.Status == st {
+				out = append(out, a)
+			}
+		}
+	}
+	return out, nil
 }
 
 // FakeExchange returns the values you set and records calls. Err[method] makes a method fail.
