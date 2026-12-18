@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+config.json
+*.db
+*.db-journal
+*.log
+*.exe
+node_modules/
+.next/
+web/out/
+backend/internal/webui/dist/*
+!backend/internal/webui/dist/.gitkeep
