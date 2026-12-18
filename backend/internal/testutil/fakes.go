@@ -24,14 +24,17 @@ type waiter struct {
 	fn func()
 }
 
+// NewFakeClock returns a fake clock that starts at start.
 func NewFakeClock(start time.Time) *FakeClock { return &FakeClock{now: start} }
 
+// Now implements domain.Clock.
 func (c *FakeClock) Now() time.Time {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.now
 }
 
+// After implements domain.Clock.
 func (c *FakeClock) After(d time.Duration) <-chan time.Time {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -84,12 +87,14 @@ type FakeStore struct {
 	Mismatches  []domain.Mismatch
 }
 
+// NewFakeStore returns an empty fake store.
 func NewFakeStore() *FakeStore {
 	return &FakeStore{Err: map[string]error{}, Risk: map[string][]domain.RiskResult{}}
 }
 
 func (s *FakeStore) fail(m string) error { return s.Err[m] }
 
+// SaveAttempt implements domain.Store.
 func (s *FakeStore) SaveAttempt(_ context.Context, a domain.Attempt) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -100,6 +105,7 @@ func (s *FakeStore) SaveAttempt(_ context.Context, a domain.Attempt) error {
 	return nil
 }
 
+// UpdateAttempt implements domain.Store.
 func (s *FakeStore) UpdateAttempt(_ context.Context, id string, st domain.Status, bitkubID, rejectReason string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -121,6 +127,7 @@ func (s *FakeStore) UpdateAttempt(_ context.Context, id string, st domain.Status
 	return domain.ErrNotFound
 }
 
+// SaveRiskResults implements domain.Store.
 func (s *FakeStore) SaveRiskResults(_ context.Context, id string, rs []domain.RiskResult) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -131,6 +138,7 @@ func (s *FakeStore) SaveRiskResults(_ context.Context, id string, rs []domain.Ri
 	return nil
 }
 
+// SaveFill implements domain.Store.
 func (s *FakeStore) SaveFill(_ context.Context, f domain.Fill) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -165,6 +173,7 @@ func (s *FakeStore) ListMismatches(_ context.Context, limit int) ([]domain.Misma
 	return out, nil
 }
 
+// SaveMismatch implements domain.Store.
 func (s *FakeStore) SaveMismatch(_ context.Context, m domain.Mismatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -191,6 +200,7 @@ func (s *FakeStore) Attempts(_ context.Context, limit int, before time.Time) ([]
 	return out, nil
 }
 
+// InFlight implements domain.Store.
 func (s *FakeStore) InFlight(_ context.Context, coin string, side domain.Side) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -262,6 +272,7 @@ type FakeExchange struct {
 	Placed      []domain.PlaceRequest
 }
 
+// NewFakeExchange returns a fake exchange with no data set.
 func NewFakeExchange() *FakeExchange { return &FakeExchange{Err: map[string]error{}} }
 
 func (e *FakeExchange) call(m string) error {
@@ -271,21 +282,32 @@ func (e *FakeExchange) call(m string) error {
 	return e.Err[m]
 }
 
+// Symbols implements domain.Exchange.
 func (e *FakeExchange) Symbols(context.Context) ([]domain.Symbol, error) {
 	return e.SymbolList, e.call("Symbols")
 }
+
+// BestAsk implements domain.Exchange.
 func (e *FakeExchange) BestAsk(context.Context, string) (domain.Quote, error) {
 	return e.Ask, e.call("BestAsk")
 }
+
+// BestBid implements domain.Exchange.
 func (e *FakeExchange) BestBid(context.Context, string) (domain.Quote, error) {
 	return e.Bid, e.call("BestBid")
 }
+
+// Ticker implements domain.Exchange.
 func (e *FakeExchange) Ticker(context.Context, string) (domain.Ticker, error) {
 	return e.TickerValue, e.call("Ticker")
 }
+
+// Balances implements domain.Exchange.
 func (e *FakeExchange) Balances(context.Context) ([]domain.Balance, error) {
 	return e.BalanceList, e.call("Balances")
 }
+
+// PlaceLimit implements domain.Exchange.
 func (e *FakeExchange) PlaceLimit(_ context.Context, r domain.PlaceRequest) (domain.Placed, error) {
 	err := e.call("PlaceLimit")
 	e.mu.Lock()
@@ -293,9 +315,13 @@ func (e *FakeExchange) PlaceLimit(_ context.Context, r domain.PlaceRequest) (dom
 	e.mu.Unlock()
 	return e.PlaceResult, err
 }
+
+// Cancel implements domain.Exchange.
 func (e *FakeExchange) Cancel(context.Context, string, domain.Side, string) error {
 	return e.call("Cancel")
 }
+
+// OpenOrders implements domain.Exchange.
 func (e *FakeExchange) OpenOrders(_ context.Context, coin string) ([]domain.ExchangeOrder, error) {
 	err := e.call("OpenOrders")
 	e.mu.Lock()
@@ -306,9 +332,13 @@ func (e *FakeExchange) OpenOrders(_ context.Context, coin string) ([]domain.Exch
 	}
 	return e.Open, err
 }
+
+// OrderInfo implements domain.Exchange.
 func (e *FakeExchange) OrderInfo(context.Context, string, domain.Side, string) (domain.ExchangeOrder, error) {
 	return e.Info, e.call("OrderInfo")
 }
+
+// History implements domain.Exchange.
 func (e *FakeExchange) History(context.Context, string, time.Time) ([]domain.ExchangeOrder, error) {
 	return e.HistoryList, e.call("History")
 }
@@ -327,13 +357,28 @@ type FakeSession struct {
 	Reconciled                    time.Time
 }
 
-func (s *FakeSession) Budget() decimal.Decimal      { return s.BudgetV }
+// Budget implements domain.Session.
+func (s *FakeSession) Budget() decimal.Decimal { return s.BudgetV }
+
+// PerOrderMax implements domain.Session.
 func (s *FakeSession) PerOrderMax() decimal.Decimal { return s.PerOrderMaxV }
-func (s *FakeSession) MaxOrders() int               { return s.MaxOrdersV }
-func (s *FakeSession) Spent() decimal.Decimal       { return s.SpentV }
-func (s *FakeSession) OrdersPlaced() int            { return s.OrdersPlacedV }
-func (s *FakeSession) KillSwitch() bool             { return s.Kill }
-func (s *FakeSession) DryRun() bool                 { return s.Dry }
-func (s *FakeSession) ReconciledAt() time.Time      { return s.Reconciled }
+
+// MaxOrders implements domain.Session.
+func (s *FakeSession) MaxOrders() int { return s.MaxOrdersV }
+
+// Spent implements domain.Session.
+func (s *FakeSession) Spent() decimal.Decimal { return s.SpentV }
+
+// OrdersPlaced implements domain.Session.
+func (s *FakeSession) OrdersPlaced() int { return s.OrdersPlacedV }
+
+// KillSwitch implements domain.Session.
+func (s *FakeSession) KillSwitch() bool { return s.Kill }
+
+// DryRun implements domain.Session.
+func (s *FakeSession) DryRun() bool { return s.Dry }
+
+// ReconciledAt implements domain.Session.
+func (s *FakeSession) ReconciledAt() time.Time { return s.Reconciled }
 
 var _ domain.Session = (*FakeSession)(nil)

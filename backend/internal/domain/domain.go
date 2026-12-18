@@ -10,8 +10,10 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+// Side is an order side: buy or sell.
 type Side string
 
+// The two order sides, as Bitkub spells them.
 const (
 	Buy  Side = "buy"
 	Sell Side = "sell"
@@ -20,6 +22,7 @@ const (
 // Status is OrderAttempt.status.
 type Status string
 
+// Attempt statuses (data-model.md OrderAttempt.status). Rejected is a guard refusal: nothing was sent.
 const (
 	StatusRejected        Status = "rejected"
 	StatusSubmitting      Status = "submitting"
@@ -56,6 +59,7 @@ type Attempt struct {
 // Check is a RiskResult.check.
 type Check string
 
+// The risk guard checks (Principle II), in the order they are recorded.
 const (
 	CheckKillSwitch        Check = "kill_switch"
 	CheckBudget            Check = "budget"
@@ -135,8 +139,11 @@ type Quote struct {
 	FetchedAt time.Time
 }
 
+// MismatchKind is Mismatch.kind (data-model.md).
 type MismatchKind string
 
+// Mismatch kinds: Bitkub's status differs, an order Bitkub has that no attempt knows, an attempt Bitkub does not
+// have, and an abandoned attempt whose order turned up after all.
 const (
 	MismatchStatusDiffers        MismatchKind = "status_differs"
 	MismatchUnknownOnBitkub      MismatchKind = "unknown_on_bitkub"
@@ -164,6 +171,7 @@ type PlaceRequest struct {
 	ClientID string
 }
 
+// Placed is Bitkub's answer to an accepted order: its order ID and the fee it reports.
 type Placed struct {
 	OrderID string
 	Fee     decimal.Decimal
@@ -188,7 +196,8 @@ type ExchangeOrder struct {
 var (
 	// ErrUncertain means an order may or may not have reached Bitkub. Never resend; look it up first (Principle VII).
 	ErrUncertain = errors.New("order result uncertain")
-	ErrNotFound  = errors.New("not found")
+	// ErrNotFound means the store has no attempt with that ID.
+	ErrNotFound = errors.New("not found")
 )
 
 // ExchangeError is a Bitkub refusal. Code is "bitkub_<n>" (v3), "bitkub_<code>" (v4) or "rate_limited"; it is
@@ -198,6 +207,7 @@ type ExchangeError struct {
 	Message string
 }
 
+// Error implements error. It carries the code and Bitkub's message, never credentials.
 func (e *ExchangeError) Error() string {
 	return fmt.Sprintf("exchange error %s: %s", e.Code, e.Message)
 }

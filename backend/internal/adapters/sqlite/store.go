@@ -18,6 +18,7 @@ import (
 // timeLayout is fixed width so text order is time order.
 const timeLayout = "2006-01-02T15:04:05.000000000Z"
 
+// Store implements domain.Store on SQLite.
 type Store struct {
 	db    *sql.DB
 	q     *sqlcdb.Queries
@@ -40,6 +41,7 @@ func Open(path string, clock domain.Clock) (*Store, error) {
 	return &Store{db: d, q: sqlcdb.New(d), clock: clock}, nil
 }
 
+// Close closes the database.
 func (s *Store) Close() error { return s.db.Close() }
 
 func ts(t time.Time) string { return t.UTC().Format(timeLayout) }
@@ -55,6 +57,7 @@ func b2i(b bool) int64 {
 	return 0
 }
 
+// SaveAttempt implements domain.Store.
 func (s *Store) SaveAttempt(ctx context.Context, a domain.Attempt) error {
 	return s.q.InsertAttempt(ctx, sqlcdb.InsertAttemptParams{
 		ID: a.ID, CreatedAt: ts(a.CreatedAt), Coin: a.Coin, Side: string(a.Side),
@@ -64,6 +67,7 @@ func (s *Store) SaveAttempt(ctx context.Context, a domain.Attempt) error {
 	})
 }
 
+// UpdateAttempt implements domain.Store.
 func (s *Store) UpdateAttempt(ctx context.Context, id string, status domain.Status, bitkubID, rejectReason string) error {
 	n, err := s.q.UpdateAttempt(ctx, sqlcdb.UpdateAttemptParams{
 		Status: string(status), BitkubOrderID: nullStr(bitkubID), RejectReason: nullStr(rejectReason), UpdatedAt: ts(s.clock.Now()), ID: id,
@@ -77,6 +81,7 @@ func (s *Store) UpdateAttempt(ctx context.Context, id string, status domain.Stat
 	return nil
 }
 
+// SaveRiskResults implements domain.Store.
 func (s *Store) SaveRiskResults(ctx context.Context, attemptID string, rs []domain.RiskResult) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -94,6 +99,7 @@ func (s *Store) SaveRiskResults(ctx context.Context, attemptID string, rs []doma
 	return tx.Commit()
 }
 
+// SaveFill implements domain.Store.
 func (s *Store) SaveFill(ctx context.Context, f domain.Fill) error {
 	return s.q.InsertFill(ctx, sqlcdb.InsertFillParams{
 		ID: f.ID, AttemptID: f.AttemptID, Quantity: f.Quantity.String(), Price: f.Price.String(),
@@ -101,6 +107,7 @@ func (s *Store) SaveFill(ctx context.Context, f domain.Fill) error {
 	})
 }
 
+// SaveMismatch implements domain.Store.
 func (s *Store) SaveMismatch(ctx context.Context, m domain.Mismatch) error {
 	return s.q.InsertMismatch(ctx, sqlcdb.InsertMismatchParams{
 		ID: m.ID, DetectedAt: ts(m.DetectedAt), AttemptID: nullStr(m.AttemptID), Kind: string(m.Kind),
@@ -108,6 +115,7 @@ func (s *Store) SaveMismatch(ctx context.Context, m domain.Mismatch) error {
 	})
 }
 
+// Attempts implements domain.Store.
 func (s *Store) Attempts(ctx context.Context, limit int, before time.Time) ([]domain.Attempt, error) {
 	b := "9999-12-31T23:59:59.999999999Z"
 	if !before.IsZero() {
@@ -131,11 +139,13 @@ func (s *Store) Attempts(ctx context.Context, limit int, before time.Time) ([]do
 	return out, nil
 }
 
+// InFlight implements domain.Store.
 func (s *Store) InFlight(ctx context.Context, coin string, side domain.Side) (bool, error) {
 	n, err := s.q.CountInFlight(ctx, sqlcdb.CountInFlightParams{Coin: coin, Side: string(side)})
 	return n > 0, err
 }
 
+// NonTerminal implements domain.Store.
 func (s *Store) NonTerminal(ctx context.Context) ([]domain.Attempt, error) {
 	rows, err := s.q.ListNonTerminalAttempts(ctx)
 	if err != nil {
@@ -152,6 +162,7 @@ func (s *Store) NonTerminal(ctx context.Context) ([]domain.Attempt, error) {
 	return out, nil
 }
 
+// Fills implements domain.Store.
 func (s *Store) Fills(ctx context.Context, attemptID string) ([]domain.Fill, error) {
 	rows, err := s.q.ListFillsByAttempt(ctx, attemptID)
 	if err != nil {
@@ -176,6 +187,7 @@ func (s *Store) Fills(ctx context.Context, attemptID string) ([]domain.Fill, err
 	return out, nil
 }
 
+// RiskResults implements domain.Store.
 func (s *Store) RiskResults(ctx context.Context, attemptID string) ([]domain.RiskResult, error) {
 	rows, err := s.q.ListRiskResultsByAttempt(ctx, attemptID)
 	if err != nil {
@@ -192,6 +204,7 @@ func (s *Store) RiskResults(ctx context.Context, attemptID string) ([]domain.Ris
 	return out, nil
 }
 
+// ListMismatches implements domain.Store.
 func (s *Store) ListMismatches(ctx context.Context, limit int) ([]domain.Mismatch, error) {
 	if limit <= 0 {
 		limit = -1 // SQLite: no limit

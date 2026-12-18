@@ -13,17 +13,28 @@ const redacted = "[redacted]"
 // It is a struct so a plain string(s) conversion cannot leak it.
 type Secret struct{ v string }
 
+// New wraps a credential.
 func New(v string) Secret { return Secret{v} }
 
 // Reveal returns the value; call it only where the credential is actually used (signing).
 func (s Secret) Reveal() string { return s.v }
 
+// IsSet reports whether a value is held.
 func (s Secret) IsSet() bool { return s.v != "" }
 
-func (Secret) String() string               { return redacted }
-func (Secret) GoString() string             { return redacted }
-func (Secret) LogValue() slog.Value         { return slog.StringValue(redacted) }
+// String prints [redacted].
+func (Secret) String() string { return redacted }
+
+// GoString prints [redacted].
+func (Secret) GoString() string { return redacted }
+
+// LogValue makes slog print [redacted].
+func (Secret) LogValue() slog.Value { return slog.StringValue(redacted) }
+
+// MarshalJSON encodes "[redacted]".
 func (Secret) MarshalJSON() ([]byte, error) { return []byte(`"` + redacted + `"`), nil }
+
+// MarshalText encodes [redacted].
 func (Secret) MarshalText() ([]byte, error) { return []byte(redacted), nil }
 
 // sensitiveKeys are attribute names whose values are always redacted, whatever their type.

@@ -132,9 +132,9 @@
 
 ## Phase 11: Polish and cross-cutting
 
-- [ ] T065 [P] Secret-leak test: run a full fake session, then grep logs, DB file, HTTP responses for the key and secret in `backend/internal/archtest/secrets_test.go`
-- [ ] T066 [P] Check every user-facing string, including Bitkub errors, is Thai (script that scans `web/` and `thai/` for untranslated keys) in `backend/internal/thai/coverage_test.go`. At that time also add the v4 error codes listed in `rest-v4.md` to the table (T010's list) and make `thai.Must` fall back to a generic Thai message that includes the raw Bitkub code (FR-018)
-- [ ] T067 [P] Doc comments on all exported identifiers and principle references where rules exist; run `go vet` and `staticcheck` (if installed)
+- [X] T065 [P] Secret-leak test: run a full fake session, then grep logs, DB file, HTTP responses for the key and secret in `backend/internal/archtest/secrets_test.go` (lives in `backend/cmd/moon/secrets_test.go` so it can use the real `newServer` wiring, which package main keeps)
+- [X] T066 [P] Check every user-facing string, including Bitkub errors, is Thai (script that scans `web/` and `thai/` for untranslated keys) in `backend/internal/thai/coverage_test.go`. At that time also add the v4 error codes listed in `rest-v4.md` to the table (T010's list) and make `thai.Must` fall back to a generic Thai message that includes the raw Bitkub code (FR-018)
+- [X] T067 [P] Doc comments on all exported identifiers and principle references where rules exist; run `go vet` and `staticcheck` (if installed) (staticcheck is not installed; `go vet` is clean)
 - [ ] T068 Run `backend/scripts/build-ui.ps1`, then `go build ./cmd/moon`, and verify the page and token injection work and the server listens on 127.0.0.1 only
 - [ ] T069 Run the full `quickstart.md`: dry run first, then the smallest live order with a small budget. **Gate**: no order route registered and no live order until the T029 wiring (`main.go` uses real `risk.Spent` and `risk.OrdersPlaced`) is tested, and no live order until T029, T035, T037, T040, T058, T059, T060, T061 and T065 have passed. Manual checks: preview shown in under 2 s and order sent in under 2 s after confirm (plan Performance Goals, excluding Bitkub latency); SC-001 (connect, preview and confirm a minimum-size buy in under 2 minutes) and SC-005 (cancel an open order within 3 clicks after the kill switch). Record the results and the H1 to H8 outcomes in `specs/001-live-trading-core/research.md`
 

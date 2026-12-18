@@ -46,6 +46,8 @@ var limits = map[group]rate.Limit{
 // blockFor is how long Bitkub blocks a client after a 429 (B16).
 const blockFor = 30 * time.Second
 
+// Client is the Bitkub REST client (v3 market, v4 wallet). It implements domain.Exchange; SetCredentials gives it
+// the key pair, which it keeps as Secrets.
 type Client struct {
 	base string
 	hc   *http.Client
@@ -92,6 +94,7 @@ func symbolOf(coin string) string { return strings.ToLower(coin) + "_thb" }
 // num is a decimal rendered as a JSON number without trailing zeros (B4, D2).
 type num decimal.Decimal
 
+// MarshalJSON writes the number unquoted and without trailing zeros.
 func (n num) MarshalJSON() ([]byte, error) { return []byte(decimal.Decimal(n).String()), nil }
 
 // placeBody renders a limit order body: sym, amt, rat, typ, client_id (B4).

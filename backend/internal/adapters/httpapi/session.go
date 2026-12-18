@@ -89,6 +89,7 @@ func (h *Holder) ConnectedAt() time.Time {
 	return h.connectedAt
 }
 
+// Connected reports whether a verified key is held and a session is running.
 func (h *Holder) Connected() bool {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -102,28 +103,34 @@ func (h *Holder) Credentials() (key, sec secret.Secret) {
 	return h.key, h.sec
 }
 
+// Budget implements domain.Session.
 func (h *Holder) Budget() decimal.Decimal {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.p.Budget
 }
 
+// PerOrderMax implements domain.Session.
 func (h *Holder) PerOrderMax() decimal.Decimal {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.p.PerOrderMax
 }
 
+// MaxOrders implements domain.Session.
 func (h *Holder) MaxOrders() int {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.p.MaxOrders
 }
 
+// Spent implements domain.Session.
 func (h *Holder) Spent() decimal.Decimal { return h.spent() }
 
+// OrdersPlaced implements domain.Session.
 func (h *Holder) OrdersPlaced() int { return h.placed() }
 
+// ReconciledAt implements domain.Session.
 func (h *Holder) ReconciledAt() time.Time {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -137,18 +144,21 @@ func (h *Holder) SetReconciledAt(t time.Time) {
 	h.mu.Unlock()
 }
 
+// KillSwitch implements domain.Session.
 func (h *Holder) KillSwitch() bool {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.kill || !h.connected
 }
 
+// DryRun implements domain.Session.
 func (h *Holder) DryRun() bool {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.p.DryRun
 }
 
+// SetKillSwitch turns the kill switch on or off (FR-012).
 func (h *Holder) SetKillSwitch(on bool) {
 	h.mu.Lock()
 	h.kill = on
@@ -175,5 +185,7 @@ func (h *Holder) MarshalJSON() ([]byte, error) {
 }
 
 // fmt cannot call Secret.String on unexported fields, so without these `%v` of a Holder would print the key.
-func (h *Holder) String() string   { return "session[redacted]" }
+func (h *Holder) String() string { return "session[redacted]" }
+
+// GoString redacts the session, like String.
 func (h *Holder) GoString() string { return "session[redacted]" }
