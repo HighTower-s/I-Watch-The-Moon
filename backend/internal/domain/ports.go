@@ -1,0 +1,53 @@
+package domain
+
+import (
+	"context"
+	"time"
+
+	"github.com/shopspring/decimal"
+)
+
+// Exchange is implemented by adapters/bitkub. PlaceLimit returns ErrUncertain on timeout or network error.
+type Exchange interface {
+	Symbols(ctx context.Context) ([]Symbol, error)
+	BestAsk(ctx context.Context, coin string) (Quote, error)
+	BestBid(ctx context.Context, coin string) (Quote, error)
+	Ticker(ctx context.Context, coin string) (Ticker, error)
+	Balances(ctx context.Context) ([]Balance, error)
+	PlaceLimit(ctx context.Context, req PlaceRequest) (Placed, error)
+	Cancel(ctx context.Context, coin string, side Side, orderID string) error
+	OpenOrders(ctx context.Context, coin string) ([]ExchangeOrder, error)
+	OrderInfo(ctx context.Context, coin string, side Side, orderID string) (ExchangeOrder, error)
+	History(ctx context.Context, coin string, since time.Time) ([]ExchangeOrder, error)
+}
+
+// Store is implemented by adapters/sqlite. It holds history only, never secrets.
+type Store interface {
+	SaveAttempt(ctx context.Context, a Attempt) error
+	// UpdateAttempt sets the status; an empty bitkubID keeps the stored one. ErrNotFound if the id is unknown.
+	UpdateAttempt(ctx context.Context, id string, status Status, bitkubID string) error
+	SaveRiskResults(ctx context.Context, attemptID string, rs []RiskResult) error
+	SaveFill(ctx context.Context, f Fill) error
+	SaveMismatch(ctx context.Context, m Mismatch) error
+	// Attempts returns newest first, created before `before` (zero means no bound).
+	Attempts(ctx context.Context, limit int, before time.Time) ([]Attempt, error)
+	// InFlight reports a live (not dry-run) non-terminal attempt on the coin and side.
+	InFlight(ctx context.Context, coin string, side Side) (bool, error)
+}
+
+// Clock lets tests control time.
+type Clock interface {
+	Now() time.Time
+	After(d time.Duration) <-chan time.Time
+}
+
+// Session is the read-only view core has of the running session.
+type Session interface {
+	Budget() decimal.Decimal
+	PerOrderMax() decimal.Decimal
+	MaxOrders() int
+	Spent() decimal.Decimal
+	OrdersPlaced() int
+	KillSwitch() bool
+	DryRun() bool
+}

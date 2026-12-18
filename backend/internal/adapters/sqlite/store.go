@@ -1,0 +1,160 @@
+// Package sqlite implements domain.Store on SQLite (modernc.org/sqlite, no cgo). History only, never secrets.
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+
+	"github.com/shopspring/decimal"
+	_ "modernc.org/sqlite" // registers the "sqlite" driver
+
+	schema "moon/db"
+	sqlcdb "moon/internal/adapters/sqlite/db"
+	"moon/internal/domain"
+)
+
+// timeLayout is fixed width so text order is time order.
+const timeLayout = "2006-01-02T15:04:05.000000000Z"
+
+type Store struct {
+	db    *sql.DB
+	q     *sqlcdb.Queries
+	clock domain.Clock
+}
+
+var _ domain.Store = (*Store)(nil)
+
+// Open opens (creating if needed) the database at path and applies the schema. Use ":memory:" only with
+// a single connection; tests use a temp file.
+func Open(path string, clock domain.Clock) (*Store, error) {
+	d, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
+	if err != nil {
+		return nil, err
+	}
+	if _, err := d.Exec(schema.Schema); err != nil {
+		d.Close()
+		return nil, fmt.Errorf("apply schema: %w", err)
+	}
+	return &Store{db: d, q: sqlcdb.New(d), clock: clock}, nil
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+func ts(t time.Time) string { return t.UTC().Format(timeLayout) }
+
+func parseTime(v string) (time.Time, error) { return time.ParseInLocation(timeLayout, v, time.UTC) }
+
+func nullStr(v string) sql.NullString { return sql.NullString{String: v, Valid: v != ""} }
+
+func b2i(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func (s *Store) SaveAttempt(ctx context.Context, a domain.Attempt) error {
+	return s.q.InsertAttempt(ctx, sqlcdb.InsertAttemptParams{
+		ID: a.ID, CreatedAt: ts(a.CreatedAt), Coin: a.Coin, Side: string(a.Side),
+		AmountThb: a.AmountTHB.String(), AmountCoin: a.AmountCoin.String(), Price: a.Price.String(),
+		DryRun: b2i(a.DryRun), BitkubOrderID: nullStr(a.BitkubOrderID), Status: string(a.Status),
+		RejectReason: nullStr(a.RejectReason), UpdatedAt: ts(a.UpdatedAt),
+	})
+}
+
+func (s *Store) UpdateAttempt(ctx context.Context, id string, status domain.Status, bitkubID string) error {
+	n, err := s.q.UpdateAttempt(ctx, sqlcdb.UpdateAttemptParams{
+		Status: string(status), BitkubOrderID: nullStr(bitkubID), UpdatedAt: ts(s.clock.Now()), ID: id,
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) SaveRiskResults(ctx context.Context, attemptID string, rs []domain.RiskResult) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	q := s.q.WithTx(tx)
+	for _, r := range rs {
+		if err := q.InsertRiskResult(ctx, sqlcdb.InsertRiskResultParams{
+			AttemptID: attemptID, Check: string(r.Check), Passed: b2i(r.Passed), Detail: r.Detail, CreatedAt: ts(r.CreatedAt),
+		}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Store) SaveFill(ctx context.Context, f domain.Fill) error {
+	return s.q.InsertFill(ctx, sqlcdb.InsertFillParams{
+		ID: f.ID, AttemptID: f.AttemptID, Quantity: f.Quantity.String(), Price: f.Price.String(),
+		FeeThb: f.FeeTHB.String(), FilledAt: ts(f.FilledAt),
+	})
+}
+
+func (s *Store) SaveMismatch(ctx context.Context, m domain.Mismatch) error {
+	return s.q.InsertMismatch(ctx, sqlcdb.InsertMismatchParams{
+		ID: m.ID, DetectedAt: ts(m.DetectedAt), AttemptID: nullStr(m.AttemptID), Kind: string(m.Kind),
+		LocalValue: m.LocalValue, BitkubValue: m.BitkubValue, Resolution: m.Resolution,
+	})
+}
+
+func (s *Store) Attempts(ctx context.Context, limit int, before time.Time) ([]domain.Attempt, error) {
+	b := "9999-12-31T23:59:59.999999999Z"
+	if !before.IsZero() {
+		b = ts(before)
+	}
+	if limit <= 0 {
+		limit = -1 // SQLite: no limit
+	}
+	rows, err := s.q.ListAttempts(ctx, sqlcdb.ListAttemptsParams{Before: b, MaxRows: int64(limit)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Attempt, 0, len(rows))
+	for _, r := range rows {
+		a, err := toAttempt(r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, nil
+}
+
+func (s *Store) InFlight(ctx context.Context, coin string, side domain.Side) (bool, error) {
+	n, err := s.q.CountInFlight(ctx, sqlcdb.CountInFlightParams{Coin: coin, Side: string(side)})
+	return n > 0, err
+}
+
+func toAttempt(r sqlcdb.Attempt) (domain.Attempt, error) {
+	var err error
+	a := domain.Attempt{
+		ID: r.ID, Coin: r.Coin, Side: domain.Side(r.Side), DryRun: r.DryRun == 1,
+		BitkubOrderID: r.BitkubOrderID.String, Status: domain.Status(r.Status), RejectReason: r.RejectReason.String,
+	}
+	if a.CreatedAt, err = parseTime(r.CreatedAt); err != nil {
+		return a, err
+	}
+	if a.UpdatedAt, err = parseTime(r.UpdatedAt); err != nil {
+		return a, err
+	}
+	for _, f := range []struct {
+		in  string
+		out *decimal.Decimal
+	}{{r.AmountThb, &a.AmountTHB}, {r.AmountCoin, &a.AmountCoin}, {r.Price, &a.Price}} {
+		if *f.out, err = decimal.NewFromString(f.in); err != nil {
+			return a, fmt.Errorf("attempt %s: bad decimal %q: %w", r.ID, f.in, err)
+		}
+	}
+	return a, nil
+}

@@ -1,0 +1,193 @@
+// Package domain holds the types and errors shared by core and adapters (data-model.md).
+// All money and quantities are decimal.Decimal, never floats (Principle VIII).
+package domain
+
+import (
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/shopspring/decimal"
+)
+
+type Side string
+
+const (
+	Buy  Side = "buy"
+	Sell Side = "sell"
+)
+
+// Status is OrderAttempt.status.
+type Status string
+
+const (
+	StatusRejected        Status = "rejected"
+	StatusSubmitting      Status = "submitting"
+	StatusOpen            Status = "open"
+	StatusPartiallyFilled Status = "partially_filled"
+	StatusFilled          Status = "filled"
+	StatusCancelled       Status = "cancelled"
+	StatusFailed          Status = "failed"
+	StatusUnknown         Status = "unknown"
+	StatusAbandoned       Status = "abandoned"
+)
+
+// NonTerminal lists the statuses that can still change on Bitkub.
+var NonTerminal = []Status{StatusSubmitting, StatusOpen, StatusPartiallyFilled, StatusUnknown}
+
+// Attempt is one confirmed order attempt (table attempts).
+type Attempt struct {
+	ID            string // client order ID (UUID)
+	CreatedAt     time.Time
+	Coin          string // e.g. "BTC"
+	Side          Side
+	AmountTHB     decimal.Decimal // buys
+	AmountCoin    decimal.Decimal // sells
+	Price         decimal.Decimal
+	DryRun        bool
+	BitkubOrderID string // empty until known
+	Status        Status
+	RejectReason  string // English code; empty if none
+	UpdatedAt     time.Time
+}
+
+// Check is a RiskResult.check.
+type Check string
+
+const (
+	CheckKillSwitch        Check = "kill_switch"
+	CheckBudget            Check = "budget"
+	CheckPerOrderMax       Check = "per_order_max"
+	CheckMaxOrders         Check = "max_orders"
+	CheckMinOrder          Check = "min_order"
+	CheckBalance           Check = "balance"
+	CheckDuplicateInflight Check = "duplicate_inflight"
+	CheckFreshData         Check = "fresh_data"
+	CheckTradable          Check = "tradable"
+	CheckLiquidity         Check = "liquidity"
+	CheckReconciled        Check = "reconciled"
+	CheckDataError         Check = "data_error"
+)
+
+// AllChecks is every RiskResult.check value.
+var AllChecks = []Check{
+	CheckKillSwitch, CheckBudget, CheckPerOrderMax, CheckMaxOrders, CheckMinOrder, CheckBalance,
+	CheckDuplicateInflight, CheckFreshData, CheckTradable, CheckLiquidity, CheckReconciled, CheckDataError,
+}
+
+// RiskResult is one guard check outcome (table risk_results). Detail is English.
+type RiskResult struct {
+	AttemptID string
+	Check     Check
+	Passed    bool
+	Detail    string
+	CreatedAt time.Time
+}
+
+// Fill is one execution of an attempt (table fills).
+type Fill struct {
+	ID        string
+	AttemptID string
+	Quantity  decimal.Decimal // > 0
+	Price     decimal.Decimal // > 0
+	FeeTHB    decimal.Decimal // >= 0
+	FilledAt  time.Time
+}
+
+// Balance is as reported by Bitkub.
+type Balance struct {
+	Currency  string
+	Available decimal.Decimal
+	Reserved  decimal.Decimal
+	Total     decimal.Decimal
+	FetchedAt time.Time
+}
+
+// Symbol is a THB pair's trading rules (cached 5 min by the caller).
+type Symbol struct {
+	Sym          string
+	MinQuoteSize decimal.Decimal
+	QuantityStep decimal.Decimal
+	PriceStep    decimal.Decimal
+	Tradable     bool
+	FetchedAt    time.Time
+}
+
+// Ticker field names are hypothesis H8 until a public fixture confirms them.
+type Ticker struct {
+	Sym         string
+	HighestBid  decimal.Decimal
+	LowestAsk   decimal.Decimal
+	QuoteVolume decimal.Decimal // 24h, THB
+	FetchedAt   time.Time
+}
+
+// Quote is the best price on one side of the book.
+type Quote struct {
+	Price     decimal.Decimal
+	FetchedAt time.Time
+}
+
+type MismatchKind string
+
+const (
+	MismatchStatusDiffers        MismatchKind = "status_differs"
+	MismatchUnknownOnBitkub      MismatchKind = "unknown_on_bitkub"
+	MismatchMissingOnBitkub      MismatchKind = "missing_on_bitkub"
+	MismatchAppearedAfterAbandon MismatchKind = "appeared_after_abandon"
+)
+
+// Mismatch records a disagreement between local state and Bitkub (Principle III).
+type Mismatch struct {
+	ID          string
+	DetectedAt  time.Time
+	AttemptID   string // empty if none
+	Kind        MismatchKind
+	LocalValue  string
+	BitkubValue string
+	Resolution  string
+}
+
+// PlaceRequest is a limit order to send. Amount is THB for buys and coin for sells; Rate is the limit price.
+type PlaceRequest struct {
+	Coin     string
+	Side     Side
+	Amount   decimal.Decimal
+	Rate     decimal.Decimal
+	ClientID string
+}
+
+type Placed struct {
+	OrderID string
+	Fee     decimal.Decimal
+}
+
+// ExchangeOrder is an order as Bitkub reports it. Status is open, partially_filled, filled or cancelled.
+type ExchangeOrder struct {
+	ID       string
+	ClientID string // may be empty (H4)
+	Coin     string
+	Side     Side
+	Rate     decimal.Decimal
+	Amount   decimal.Decimal
+	Filled   decimal.Decimal
+	Status   Status
+	Time     time.Time
+}
+
+var (
+	// ErrUncertain means an order may or may not have reached Bitkub. Never resend; look it up first (Principle VII).
+	ErrUncertain = errors.New("order result uncertain")
+	ErrNotFound  = errors.New("not found")
+)
+
+// ExchangeError is a Bitkub refusal. Code is "bitkub_<n>" (v3), "bitkub_<code>" (v4) or "rate_limited"; it is
+// also the key into the Thai message table. Message never contains credentials.
+type ExchangeError struct {
+	Code    string
+	Message string
+}
+
+func (e *ExchangeError) Error() string {
+	return fmt.Sprintf("exchange error %s: %s", e.Code, e.Message)
+}

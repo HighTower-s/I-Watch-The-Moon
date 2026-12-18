@@ -1,0 +1,233 @@
+// Package testutil has the fakes core tests use instead of Bitkub, SQLite and the wall clock.
+package testutil
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"moon/internal/domain"
+)
+
+// FakeClock is a manual clock: time moves only through Advance.
+type FakeClock struct {
+	mu      sync.Mutex
+	now     time.Time
+	waiters []waiter
+}
+
+type waiter struct {
+	at time.Time
+	ch chan time.Time
+}
+
+func NewFakeClock(start time.Time) *FakeClock { return &FakeClock{now: start} }
+
+func (c *FakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *FakeClock) After(d time.Duration) <-chan time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	ch := make(chan time.Time, 1)
+	if d <= 0 {
+		ch <- c.now
+		return ch
+	}
+	c.waiters = append(c.waiters, waiter{c.now.Add(d), ch})
+	return ch
+}
+
+// Advance moves time forward and fires every timer that is due.
+func (c *FakeClock) Advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+	keep := c.waiters[:0]
+	for _, w := range c.waiters {
+		if !w.at.After(c.now) {
+			w.ch <- c.now
+		} else {
+			keep = append(keep, w)
+		}
+	}
+	c.waiters = keep
+}
+
+// FakeStore keeps everything in memory. Set Err[method] to make that method fail, e.g. Err["InFlight"].
+type FakeStore struct {
+	mu          sync.Mutex
+	Err         map[string]error
+	AttemptList []domain.Attempt
+	Risk        map[string][]domain.RiskResult
+	Fills       []domain.Fill
+	Mismatches  []domain.Mismatch
+}
+
+func NewFakeStore() *FakeStore {
+	return &FakeStore{Err: map[string]error{}, Risk: map[string][]domain.RiskResult{}}
+}
+
+func (s *FakeStore) fail(m string) error { return s.Err[m] }
+
+func (s *FakeStore) SaveAttempt(_ context.Context, a domain.Attempt) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.fail("SaveAttempt"); err != nil {
+		return err
+	}
+	s.AttemptList = append(s.AttemptList, a)
+	return nil
+}
+
+func (s *FakeStore) UpdateAttempt(_ context.Context, id string, st domain.Status, bitkubID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.fail("UpdateAttempt"); err != nil {
+		return err
+	}
+	for i := range s.AttemptList {
+		if s.AttemptList[i].ID == id {
+			s.AttemptList[i].Status = st
+			if bitkubID != "" {
+				s.AttemptList[i].BitkubOrderID = bitkubID
+			}
+			return nil
+		}
+	}
+	return domain.ErrNotFound
+}
+
+func (s *FakeStore) SaveRiskResults(_ context.Context, id string, rs []domain.RiskResult) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.fail("SaveRiskResults"); err != nil {
+		return err
+	}
+	s.Risk[id] = append(s.Risk[id], rs...)
+	return nil
+}
+
+func (s *FakeStore) SaveFill(_ context.Context, f domain.Fill) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.fail("SaveFill"); err != nil {
+		return err
+	}
+	s.Fills = append(s.Fills, f)
+	return nil
+}
+
+func (s *FakeStore) SaveMismatch(_ context.Context, m domain.Mismatch) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.fail("SaveMismatch"); err != nil {
+		return err
+	}
+	s.Mismatches = append(s.Mismatches, m)
+	return nil
+}
+
+// Attempts returns newest first, like the real store.
+func (s *FakeStore) Attempts(_ context.Context, limit int, before time.Time) ([]domain.Attempt, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.fail("Attempts"); err != nil {
+		return nil, err
+	}
+	var out []domain.Attempt
+	for i := len(s.AttemptList) - 1; i >= 0 && (limit <= 0 || len(out) < limit); i-- {
+		if a := s.AttemptList[i]; before.IsZero() || a.CreatedAt.Before(before) {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+func (s *FakeStore) InFlight(_ context.Context, coin string, side domain.Side) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.fail("InFlight"); err != nil {
+		return false, err
+	}
+	for _, a := range s.AttemptList {
+		if a.Coin != coin || a.Side != side || a.DryRun {
+			continue
+		}
+		for _, st := range domain.NonTerminal {
+			if a.Status == st {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// FakeExchange returns the values you set and records calls. Err[method] makes a method fail.
+type FakeExchange struct {
+	mu          sync.Mutex
+	Err         map[string]error
+	SymbolList  []domain.Symbol
+	Ask, Bid    domain.Quote
+	TickerValue domain.Ticker
+	BalanceList []domain.Balance
+	PlaceResult domain.Placed
+	Open        []domain.ExchangeOrder
+	Info        domain.ExchangeOrder
+	HistoryList []domain.ExchangeOrder
+	Calls       []string
+	Placed      []domain.PlaceRequest
+}
+
+func NewFakeExchange() *FakeExchange { return &FakeExchange{Err: map[string]error{}} }
+
+func (e *FakeExchange) call(m string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.Calls = append(e.Calls, m)
+	return e.Err[m]
+}
+
+func (e *FakeExchange) Symbols(context.Context) ([]domain.Symbol, error) {
+	return e.SymbolList, e.call("Symbols")
+}
+func (e *FakeExchange) BestAsk(context.Context, string) (domain.Quote, error) {
+	return e.Ask, e.call("BestAsk")
+}
+func (e *FakeExchange) BestBid(context.Context, string) (domain.Quote, error) {
+	return e.Bid, e.call("BestBid")
+}
+func (e *FakeExchange) Ticker(context.Context, string) (domain.Ticker, error) {
+	return e.TickerValue, e.call("Ticker")
+}
+func (e *FakeExchange) Balances(context.Context) ([]domain.Balance, error) {
+	return e.BalanceList, e.call("Balances")
+}
+func (e *FakeExchange) PlaceLimit(_ context.Context, r domain.PlaceRequest) (domain.Placed, error) {
+	err := e.call("PlaceLimit")
+	e.mu.Lock()
+	e.Placed = append(e.Placed, r)
+	e.mu.Unlock()
+	return e.PlaceResult, err
+}
+func (e *FakeExchange) Cancel(context.Context, string, domain.Side, string) error {
+	return e.call("Cancel")
+}
+func (e *FakeExchange) OpenOrders(context.Context, string) ([]domain.ExchangeOrder, error) {
+	return e.Open, e.call("OpenOrders")
+}
+func (e *FakeExchange) OrderInfo(context.Context, string, domain.Side, string) (domain.ExchangeOrder, error) {
+	return e.Info, e.call("OrderInfo")
+}
+func (e *FakeExchange) History(context.Context, string, time.Time) ([]domain.ExchangeOrder, error) {
+	return e.HistoryList, e.call("History")
+}
+
+var (
+	_ domain.Store    = (*FakeStore)(nil)
+	_ domain.Exchange = (*FakeExchange)(nil)
+	_ domain.Clock    = (*FakeClock)(nil)
+)
