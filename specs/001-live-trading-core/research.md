@@ -61,7 +61,8 @@ Names `restful-api.md` / `restful-api-v3.md` do not exist (404); the real files 
 - **H6**: The order status values in B7 are still current.
 - **H7**: Liquidity thresholds `max_spread_pct` 1.0 and `min_quote_volume_thb` 1,000,000 are reasonable; tune after first live runs.
 - **H9**: `preview_ttl` of 30 s is a reasonable preview lifetime.
-- **H8**: The v3 ticker returns `highest_bid`, `lowest_ask` and a 24h THB volume field; the exact names are unconfirmed. Record a public fixture first and adjust the `Ticker` type.
+- **H8** (confirmed 2026-12-19 from a recorded public fixture): the v3 ticker is a bare JSON array (no `error`/`result` envelope) whose item has string fields `highest_bid`, `lowest_ask` and `quote_volume` (24h THB); `symbol` comes back uppercase (`BTC_THB`) although lowercase `btc_thb` was sent (H5 holds for the ticker, asks and bids).
+- **H10** (open, affects sizing in Phase 5): the recorded `symbols` response gives `quantity_step` `"1"` and `quantity_scale` 0 for BTC_THB (`min_quote_size` 10, `price_step` 0.01) but `"0.00000001"` for many other pairs. A BTC step of 1 cannot be a coin-quantity step, so `quantity_step` may describe the THB `amt` of a buy. `sizing.Buy` rounds the coin quantity to it, which would give a zero quantity for BTC. Do not rely on it until a minimum live order shows what Bitkub accepts; place-bid sends the THB `amt`, so the coin quantity is only an estimate for display. Also: asks/bids `timestamp` is the resting order's time, so freshness uses our own fetch time.
 
 ## D. Deliberately not done
 

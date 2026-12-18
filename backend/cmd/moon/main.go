@@ -12,10 +12,9 @@ import (
 	"os/signal"
 	"time"
 
-	"github.com/shopspring/decimal"
-
 	"moon/internal/adapters/bitkub"
 	"moon/internal/adapters/httpapi"
+	"moon/internal/adapters/sqlite"
 	"moon/internal/config"
 	"moon/internal/secret"
 	"moon/internal/webui"
@@ -30,6 +29,7 @@ func main() {
 
 func run() error {
 	cfgPath := flag.String("config", "config.json", "path to the JSON config file (no secrets)")
+	dbPath := flag.String("db", "moon.db", "path to the SQLite history file (no secrets)")
 	flag.Parse()
 
 	log := slog.New(secret.NewHandler(os.Stderr, slog.LevelInfo))
@@ -42,9 +42,15 @@ func run() error {
 		return err
 	}
 
-	// shortcut: spent and orders placed are zero until risk.Spent and risk.OrdersPlaced land (T029). Safe for now:
-	// no route places an order yet. Wire them to the Store before any order path exists.
-	holder, err := httpapi.NewHolder(func() decimal.Decimal { return decimal.Zero }, func() int { return 0 })
+	store, err := sqlite.Open(*dbPath, systemClock{})
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+
+	var holder *httpapi.Holder
+	spent, placed := sessionFuncs(store, cfg, func() time.Time { return holder.ConnectedAt() })
+	holder, err = httpapi.NewHolder(spent, placed)
 	if err != nil {
 		return err
 	}

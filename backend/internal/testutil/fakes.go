@@ -6,6 +6,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/shopspring/decimal"
+
 	"moon/internal/domain"
 )
 
@@ -265,3 +267,22 @@ var (
 	_ domain.Exchange = (*FakeExchange)(nil)
 	_ domain.Clock    = (*FakeClock)(nil)
 )
+
+// FakeSession is a plain-values domain.Session for core tests.
+type FakeSession struct {
+	BudgetV, PerOrderMaxV, SpentV decimal.Decimal
+	MaxOrdersV, OrdersPlacedV     int
+	Kill, Dry                     bool
+	Reconciled                    time.Time
+}
+
+func (s *FakeSession) Budget() decimal.Decimal      { return s.BudgetV }
+func (s *FakeSession) PerOrderMax() decimal.Decimal { return s.PerOrderMaxV }
+func (s *FakeSession) MaxOrders() int               { return s.MaxOrdersV }
+func (s *FakeSession) Spent() decimal.Decimal       { return s.SpentV }
+func (s *FakeSession) OrdersPlaced() int            { return s.OrdersPlacedV }
+func (s *FakeSession) KillSwitch() bool             { return s.Kill }
+func (s *FakeSession) DryRun() bool                 { return s.Dry }
+func (s *FakeSession) ReconciledAt() time.Time      { return s.Reconciled }
+
+var _ domain.Session = (*FakeSession)(nil)

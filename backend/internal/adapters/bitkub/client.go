@@ -55,6 +55,10 @@ type Client struct {
 	key, sec     secret.Secret
 	blockedUntil time.Time
 	limiters     map[group]*rate.Limiter
+
+	symMu    sync.Mutex
+	symCache []domain.Symbol
+	symAt    time.Time
 }
 
 // New builds a client for baseURL (https://api.bitkub.com). A nil hc gets a 10 s timeout client.

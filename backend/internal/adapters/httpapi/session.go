@@ -79,7 +79,14 @@ func (h *Holder) Connect(p Params, key, sec secret.Secret, at time.Time) error {
 func (h *Holder) Disconnect() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.connected, h.p, h.key, h.sec, h.reconciled, h.kill = false, Params{}, secret.Secret{}, secret.Secret{}, time.Time{}, false
+	h.connected, h.connectedAt, h.p, h.key, h.sec, h.reconciled, h.kill = false, time.Time{}, Params{}, secret.Secret{}, secret.Secret{}, time.Time{}, false
+}
+
+// ConnectedAt is when the current session began; zero when not connected.
+func (h *Holder) ConnectedAt() time.Time {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.connectedAt
 }
 
 func (h *Holder) Connected() bool {

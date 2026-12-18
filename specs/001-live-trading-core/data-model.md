@@ -6,9 +6,9 @@ No table holds a key or secret (Principle XI).
 ## Session (memory only)
 
 - `budget_thb` (decimal, > 0), `per_order_max_thb` (decimal, > 0), `max_orders` (int, >= 1)
-- `spent_thb` (decimal, >= 0): derived from attempts and their fills (`Store.Fills`). Canonical rule: for a buy, spent = filled value + fee on filled value (`fee_rate` x filled value) + (unfilled remainder + estimated fee) while the attempt is `submitting`, `open`, `partially_filled` or `unknown`; on cancel only the filled part remains; `abandoned`, `rejected`, `failed` and all dry-run attempts count zero.
+- `spent_thb` (decimal, >= 0): derived from attempts and their fills (`Store.Fills`), counting only attempts created since `connected_at`. Canonical rule: for a buy, spent = filled value + fee on filled value (`fee_rate` x filled value) + (unfilled remainder + estimated fee) while the attempt is `submitting`, `open`, `partially_filled` or `unknown`; on cancel only the filled part remains; `abandoned`, `rejected`, `failed` and all dry-run attempts count zero.
 - Access: the `Session` port's `Spent()` calls `risk.Spent` over attempts loaded from the Store.
-- `orders_placed` (int): derived from attempts like `spent_thb` (`risk.OrdersPlaced`). Counts attempts that were or may have been sent to Bitkub: `submitting`, `open`, `partially_filled`, `filled`, `cancelled`, `unknown`. Guard rejections (`rejected`), `failed`, `abandoned` and dry runs are excluded.
+- `orders_placed` (int): derived from attempts like `spent_thb` (`risk.OrdersPlaced`), also only since `connected_at`. Counts attempts that were or may have been sent to Bitkub: `submitting`, `open`, `partially_filled`, `filled`, `cancelled`, `unknown`. Guard rejections (`rejected`), `failed`, `abandoned` and dry runs are excluded.
 - `page_token` (random per process, memory only, served to same-origin page loads)
 - `kill_switch` (bool), `dry_run` (bool), `connected_at`
 - `reconciled_at` (time; zero value = never reconciled since connect). Set by each successful reconciliation run; reset to zero on any reconciliation error (buys are blocked immediately until the next success), on connect and on disconnect. A buy is blocked (check `reconciled`) when it is zero or older than `Config.reconcile_max_age`.
