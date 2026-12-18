@@ -11,3 +11,4 @@ node_modules/
 web/out/
 backend/internal/webui/dist/*
 !backend/internal/webui/dist/.gitkeep
+*.tsbuildinfo
