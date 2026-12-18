@@ -1,0 +1,8 @@
+{
+  "code": "0",
+  "message": "success",
+  "data": [
+    {"currency": "BTC", "available": "1000", "reserved": "100", "total": "1100"},
+    {"currency": "THB", "available": "10.50", "reserved": "10", "total": "20.50"}
+  ]
+}

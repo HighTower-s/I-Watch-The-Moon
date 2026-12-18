@@ -22,6 +22,14 @@ type Params struct {
 	DryRun      bool
 }
 
+// Validate checks the ranges in data-model.md Session: budget > 0, per-order max > 0, max orders >= 1.
+func (p Params) Validate() error {
+	if !p.Budget.IsPositive() || !p.PerOrderMax.IsPositive() || p.MaxOrders < 1 {
+		return ErrInvalidSession
+	}
+	return nil
+}
+
 // Holder is the in-memory session (Principle XI): credentials, limits, kill switch, page token.
 // It implements domain.Session. Nothing here is written anywhere. Not connected means fail closed:
 // kill switch on, zero budget, zero orders.
@@ -55,8 +63,8 @@ func (h *Holder) PageToken() string { return h.token }
 
 // Connect starts a session with already verified credentials.
 func (h *Holder) Connect(p Params, key, sec secret.Secret, at time.Time) error {
-	if !p.Budget.IsPositive() || !p.PerOrderMax.IsPositive() || p.MaxOrders < 1 {
-		return ErrInvalidSession
+	if err := p.Validate(); err != nil {
+		return err
 	}
 	if !key.IsSet() || !sec.IsSet() {
 		return errors.New("missing credentials")

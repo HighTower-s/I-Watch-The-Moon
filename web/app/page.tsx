@@ -1,3 +1,10 @@
+import Connect from "./components/Connect";
+
 export default function Home() {
-  return <main>I Watch The Moon</main>;
+  return (
+    <main>
+      <h1>I Watch The Moon</h1>
+      <Connect />
+    </main>
+  );
 }

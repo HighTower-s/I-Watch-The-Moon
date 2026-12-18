@@ -19,7 +19,7 @@ func hasThai(s string) bool {
 func TestEveryCodeHasThaiText(t *testing.T) {
 	codes := []string{"liquidity_spread", "liquidity_volume", "uncertain", "rate_limited", "not_connected",
 		"kill_switch_on", "price_moved", "preview_expired", "no_withdraw_unconfirmed", "invalid_session",
-		"confirm_required", "bad_host", "bad_origin", "bad_token"}
+		"confirm_required", "bad_request", "verify_failed", "already_connected", "bad_host", "bad_origin", "bad_token"}
 	for _, c := range domain.AllChecks {
 		codes = append(codes, string(c))
 	}

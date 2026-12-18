@@ -41,13 +41,13 @@
 **Goal**: verified, safe connection with balances shown.
 **Independent test**: valid key shows balances; missing tick, bad key and wrong secret are refused in Thai.
 
-- [ ] T021 [P] [US1] Write failing contract test for `GET /api/v4/wallet/balances` parsing (strings to decimal) using a recorded fixture in `backend/internal/adapters/bitkub/balances_test.go`
-- [ ] T022 [US1] Implement `Balances` in `backend/internal/adapters/bitkub/balances.go` (research B9)
-- [ ] T023 [P] [US1] Write failing handler tests for `POST /api/connect`: refuses without `no_withdraw_confirmed`; refuses invalid `data-model.md Session.budget_thb`, `Session.per_order_max_thb` and `Session.max_orders`; refuses on verification failure; never echoes the key or secret, in `backend/internal/adapters/httpapi/connect_test.go`
-- [ ] T024 [US1] Implement `POST /api/connect`, `/api/disconnect`, `/api/state`, `/api/balances` per `contracts/http-api.md` in `backend/internal/adapters/httpapi/connect.go`
-- [ ] T025 [US1] Make every other `/api/*` route (all except connect, state and disconnect) return `401 not_connected` before a verified key exists in `backend/internal/adapters/httpapi/middleware.go`, with a test
-- [ ] T026 [P] [US1] Connect page: key, secret, "no withdrawal permission" tick, IP-whitelist reminder, budget, per-order max, max orders, dry-run toggle, balances table, all Thai, sending `X-Moon-Token` from the meta tag on every POST, in `web/app/page.tsx`, `web/app/components/Connect.tsx` and `web/app/lib/api.ts`
-- [ ] T027 [US1] Wire `main.go` once: load config, bind 127.0.0.1, apply the guard, serve the embedded `internal/webui/dist` and `/api`, graceful shutdown, in `backend/cmd/moon/main.go`
+- [X] T021 [P] [US1] Write failing contract test for `GET /api/v4/wallet/balances` parsing (strings to decimal) using a recorded fixture in `backend/internal/adapters/bitkub/balances_test.go`
+- [X] T022 [US1] Implement `Balances` in `backend/internal/adapters/bitkub/balances.go` (research B9)
+- [X] T023 [P] [US1] Write failing handler tests for `POST /api/connect`: refuses without `no_withdraw_confirmed`; refuses invalid `data-model.md Session.budget_thb`, `Session.per_order_max_thb` and `Session.max_orders`; refuses on verification failure; never echoes the key or secret, in `backend/internal/adapters/httpapi/connect_test.go`
+- [X] T024 [US1] Implement `POST /api/connect`, `/api/disconnect`, `/api/state`, `/api/balances` per `contracts/http-api.md` in `backend/internal/adapters/httpapi/connect.go`
+- [X] T025 [US1] Make every other `/api/*` route (all except connect, state and disconnect) return `401 not_connected` before a verified key exists in `backend/internal/adapters/httpapi/middleware.go`, with a test
+- [X] T026 [P] [US1] Connect page: key, secret, "no withdrawal permission" tick, IP-whitelist reminder, budget, per-order max, max orders, dry-run toggle, balances table, all Thai, sending `X-Moon-Token` from the meta tag on every POST, in `web/app/page.tsx`, `web/app/components/Connect.tsx` and `web/app/lib/api.ts`
+- [X] T027 [US1] Wire `main.go` once: load config, bind 127.0.0.1, apply the guard, serve the embedded `internal/webui/dist` and `/api`, graceful shutdown, in `backend/cmd/moon/main.go`
 
 **Checkpoint**: US1 works alone.
 
