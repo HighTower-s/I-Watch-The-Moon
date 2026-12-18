@@ -32,6 +32,8 @@ type Server struct {
 	Trader     Trader
 	Symbols    SymbolSource
 	PreviewTTL time.Duration
+	// Orders enables GET /api/orders/open and POST /api/orders/{id}/cancel.
+	Orders OrderBook
 
 	connectMu sync.Mutex
 	pv        previews
@@ -45,6 +47,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("GET /api/balances", s.balances)
 	s.registerOrderRoutes(mux)
+	s.registerOpenOrderRoutes(mux)
 	return mux
 }
 

@@ -11,6 +11,7 @@ import (
 	"moon/internal/adapters/httpapi"
 	"moon/internal/config"
 	"moon/internal/core/execution"
+	"moon/internal/core/positions"
 	"moon/internal/core/risk"
 	"moon/internal/domain"
 )
@@ -55,5 +56,6 @@ func sessionFuncs(st domain.Store, cfg config.Config, since func() time.Time) (f
 func newServer(cfg config.Config, st domain.Store, holder *httpapi.Holder, ex *bitkub.Client, clock domain.Clock) *httpapi.Server {
 	svc := &execution.Service{Ex: ex, Store: st, Clock: clock, Session: holder, Cfg: cfg}
 	return &httpapi.Server{Holder: holder, Balances: ex, SetCreds: ex.SetCredentials,
-		Trader: svc, Symbols: ex, PreviewTTL: cfg.PreviewTTL}
+		Trader: svc, Symbols: ex, PreviewTTL: cfg.PreviewTTL,
+		Orders: positions.Service{Ex: ex, Store: st, Cancel: svc.Cancel}}
 }

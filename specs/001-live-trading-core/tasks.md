@@ -93,11 +93,11 @@
 **Goal**: list open orders and cancel one.
 **Independent test**: place a resting order, see it, cancel it.
 
-- [ ] T047 [P] [US5] Write failing tests: cancel works while the kill switch is on; cancel of an unknown order shows Thai error 21; partial fill shown with filled amount; the coin set is coins with non-terminal local attempts plus coins with a non-zero balance and nothing else (FR-011); dry-run cancel never calls the exchange, in `backend/internal/core/positions/positions_test.go`
-- [ ] T048 [P] [US5] Write failing adapter test and implement `Cancel` (`sym`, `id`, `sd`) in `backend/internal/adapters/bitkub/cancel.go` and `cancel_test.go`
-- [ ] T049 [US5] Implement `positions` (coin set, open-orders view from Bitkub, partial fills) in `backend/internal/core/positions/positions.go`
-- [ ] T050 [US5] Implement `GET /api/orders/open` and `POST /api/orders/{id}/cancel` in `backend/internal/adapters/httpapi/openorders.go`
-- [ ] T051 [P] [US5] Open-orders table with cancel buttons, and a note that orders on other coins are visible only through balances, in `web/app/components/OpenOrders.tsx`
+- [X] T047 [P] [US5] Write failing tests: cancel works while the kill switch is on; cancel of an unknown order shows Thai error 21; partial fill shown with filled amount; the coin set is coins with non-terminal local attempts plus coins with a non-zero balance and nothing else (FR-011); dry-run cancel never calls the exchange, in `backend/internal/core/positions/positions_test.go` (cancel-while-killswitch, dry-run cancel and fill-on-cancel tests live in `core/execution/cancel_test.go`, beside `Service.Cancel`, which reuses `applyInfo`)
+- [X] T048 [P] [US5] Write failing adapter test and implement `Cancel` (`sym`, `id`, `sd`) in `backend/internal/adapters/bitkub/cancel.go` and `cancel_test.go`
+- [X] T049 [US5] Implement `positions` (coin set, open-orders view from Bitkub, partial fills) in `backend/internal/core/positions/positions.go`
+- [X] T050 [US5] Implement `GET /api/orders/open` and `POST /api/orders/{id}/cancel` in `backend/internal/adapters/httpapi/openorders.go`
+- [X] T051 [P] [US5] Open-orders table with cancel buttons, and a note that orders on other coins are visible only through balances, in `web/app/components/OpenOrders.tsx`
 
 ## Phase 8: User Story 6 - Kill switch (P2)
 

@@ -230,6 +230,8 @@ type FakeExchange struct {
 	BalanceList []domain.Balance
 	PlaceResult domain.Placed
 	Open        []domain.ExchangeOrder
+	OpenByCoin  map[string][]domain.ExchangeOrder // when set, OpenOrders answers per coin instead of Open
+	OpenCoins   []string                          // coins OpenOrders was asked for, in order
 	Info        domain.ExchangeOrder
 	HistoryList []domain.ExchangeOrder
 	Calls       []string
@@ -270,8 +272,15 @@ func (e *FakeExchange) PlaceLimit(_ context.Context, r domain.PlaceRequest) (dom
 func (e *FakeExchange) Cancel(context.Context, string, domain.Side, string) error {
 	return e.call("Cancel")
 }
-func (e *FakeExchange) OpenOrders(context.Context, string) ([]domain.ExchangeOrder, error) {
-	return e.Open, e.call("OpenOrders")
+func (e *FakeExchange) OpenOrders(_ context.Context, coin string) ([]domain.ExchangeOrder, error) {
+	err := e.call("OpenOrders")
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.OpenCoins = append(e.OpenCoins, coin)
+	if e.OpenByCoin != nil {
+		return e.OpenByCoin[coin], err
+	}
+	return e.Open, err
 }
 func (e *FakeExchange) OrderInfo(context.Context, string, domain.Side, string) (domain.ExchangeOrder, error) {
 	return e.Info, e.call("OrderInfo")

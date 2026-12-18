@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, State } from "../lib/api";
+import { api, ApiError } from "../lib/api";
+import { useConnected } from "../lib/useConnected";
 
 type Sym = { coin: string; min_quote_size: string; tradable: boolean };
 type Risk = { check: string; passed: boolean; detail: string; message_th?: string };
@@ -20,7 +21,7 @@ const STATUS_TH: Record<string, string> = {
 };
 
 export default function Trade() {
-  const [connected, setConnected] = useState(false);
+  const connected = useConnected();
   const [symbols, setSymbols] = useState<Sym[]>([]);
   const [coin, setCoin] = useState("");
   const [side, setSide] = useState<"buy" | "sell">("buy");
@@ -32,26 +33,6 @@ export default function Trade() {
   const [result, setResult] = useState<Placed | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  // shortcut: polls /api/state every 3 s to notice connect and disconnect; use shared state if a third panel needs it.
-  useEffect(() => {
-    let alive = true;
-    const tick = async () => {
-      try {
-        const s = await api<State>("GET", "/api/state");
-        if (alive) setConnected(s.connected);
-      } catch {
-        if (alive) setConnected(false);
-      }
-      if (alive) setNow(Date.now());
-    };
-    void tick();
-    const t = setInterval(tick, 3000);
-    return () => {
-      alive = false;
-      clearInterval(t);
-    };
-  }, []);
 
   const loadSymbols = useCallback(async () => {
     try {
