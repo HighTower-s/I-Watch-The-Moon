@@ -9,7 +9,7 @@ import (
 	"moon/internal/domain"
 )
 
-// recoverAttempt resolves a buy whose send was uncertain (research D10). It never sends again: it marks the
+// recoverAttempt resolves an order whose send was uncertain (research D10). It never sends again: it marks the
 // attempt unknown, then looks for the order by client ID in open orders, then in history. Not found anywhere
 // leaves it unknown, which blocks buys until reconciliation or the user resolves it.
 func (s *Service) recoverAttempt(ctx context.Context, at domain.Attempt) Result {
@@ -26,7 +26,7 @@ func (s *Service) recoverAttempt(ctx context.Context, at domain.Attempt) Result 
 			if s.Store.UpdateAttempt(ctx, at.ID, domain.StatusOpen, o.ID, "") != nil {
 				return Result{AttemptID: at.ID, Status: domain.StatusUnknown, BitkubOrderID: o.ID, Reason: "uncertain"}
 			}
-			s.startTTL(at.ID, at.Coin, o.ID)
+			s.startTTL(at.ID, at.Coin, at.Side, o.ID)
 			return Result{AttemptID: at.ID, Status: domain.StatusOpen, BitkubOrderID: o.ID}
 		}
 	}
@@ -40,7 +40,7 @@ func (s *Service) recoverAttempt(ctx context.Context, at domain.Attempt) Result 
 		return res
 	}
 	res.BitkubOrderID = found.ID
-	info, err := s.Ex.OrderInfo(ctx, at.Coin, domain.Buy, found.ID)
+	info, err := s.Ex.OrderInfo(ctx, at.Coin, at.Side, found.ID)
 	if err != nil {
 		_ = s.Store.UpdateAttempt(ctx, at.ID, domain.StatusUnknown, found.ID, "")
 		return res
@@ -52,14 +52,18 @@ func (s *Service) recoverAttempt(ctx context.Context, at domain.Attempt) Result 
 }
 
 // matchHistory finds our order by client ID, or (H4: history may omit it) by exactly one order with the same
-// side, THB amount and rate that closed after we sent.
+// side, amount (THB for a buy, coin for a sell) and rate that closed after we sent.
 func matchHistory(hist []domain.ExchangeOrder, at domain.Attempt) (domain.ExchangeOrder, bool) {
+	amt := at.AmountTHB
+	if at.Side == domain.Sell {
+		amt = at.AmountCoin
+	}
 	var byShape []domain.ExchangeOrder
 	for _, o := range hist {
 		switch {
 		case o.ClientID == at.ID:
 			return o, true
-		case o.ClientID == "" && o.Side == domain.Buy && o.Amount.Equal(at.AmountTHB) && o.Rate.Equal(at.Price) && !o.Time.Before(at.CreatedAt):
+		case o.ClientID == "" && o.Side == at.Side && o.Amount.Equal(amt) && o.Rate.Equal(at.Price) && !o.Time.Before(at.CreatedAt):
 			byShape = append(byShape, o)
 		}
 	}
@@ -69,7 +73,8 @@ func matchHistory(hist []domain.ExchangeOrder, at domain.Attempt) (domain.Exchan
 	return domain.ExchangeOrder{}, false
 }
 
-// applyInfo stores Bitkub's view of a buy: any fill not yet recorded (quantity = filled THB / rate), then the
+// applyInfo stores Bitkub's view of an order: any fill not yet recorded (quantity = filled THB / rate for a buy, the
+// filled coin itself for a sell), then the
 // status and Bitkub order ID. It is safe to call repeatedly. An order that is still open or partly filled keeps
 // its TTL timer only if the caller starts one; applyInfo never does.
 func (s *Service) applyInfo(ctx context.Context, attemptID string, info domain.ExchangeOrder) error {
@@ -82,7 +87,12 @@ func (s *Service) applyInfo(ctx context.Context, attemptID string, info domain.E
 		for _, f := range old {
 			qty, fee = qty.Add(f.Quantity), fee.Add(f.FeeTHB)
 		}
-		if newQty := info.Filled.Div(info.Rate).Sub(qty); newQty.IsPositive() {
+		filled := info.Filled.Div(info.Rate)
+		if info.Side == domain.Sell {
+			// shortcut: assumes order-info `filled` is in coin for sells (B6 swaps units); confirm with the T069 live sell.
+			filled = info.Filled
+		}
+		if newQty := filled.Sub(qty); newQty.IsPositive() {
 			newFee := decimal.Max(info.Fee.Sub(fee), decimal.Zero)
 			f := domain.Fill{ID: s.id(), AttemptID: attemptID, Quantity: newQty, Price: info.Rate, FeeTHB: newFee, FilledAt: s.Clock.Now()}
 			if err := s.Store.SaveFill(ctx, f); err != nil {

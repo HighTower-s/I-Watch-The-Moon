@@ -40,6 +40,27 @@ func TestPlaceLimitSendsBidBodyAndParsesResult(t *testing.T) {
 	}
 }
 
+func TestPlaceLimitSendsAskForSells(t *testing.T) {
+	var path, body string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		path, body = r.URL.Path, string(b)
+		w.Write([]byte(`{"error":0,"result":{"id":"124","typ":"limit","amt":0.00006464,"rat":1546820.4,"fee":0.25,"cre":0,"rec":99.75,"ts":"1707220636","ci":"cid-1"}}`))
+	})
+	r := req()
+	r.Side, r.Amount = domain.Sell, decimal.RequireFromString("0.00006464")
+	got, err := c.PlaceLimit(context.Background(), r)
+	if err != nil || got.OrderID != "124" {
+		t.Fatalf("placed = %+v, err = %v", got, err)
+	}
+	if path != "/api/v3/market/place-ask" {
+		t.Fatalf("path %q", path)
+	}
+	if want := `{"sym":"btc_thb","amt":0.00006464,"rat":1546820.4,"typ":"limit","client_id":"cid-1"}`; body != want {
+		t.Fatalf("body = %s\nwant   %s", body, want)
+	}
+}
+
 func TestPlaceLimitRefusalIsDefiniteNotUncertain(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"error":18}`)) })
 	_, err := c.PlaceLimit(context.Background(), req())
@@ -67,9 +88,9 @@ func TestPlaceLimitUncertainWhenTheOrderMayExist(t *testing.T) {
 func TestPlaceLimitRefusesWhatItCannotSendYet(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) { t.Error("must not call Bitkub") })
 	r := req()
-	r.Side = domain.Sell // place-ask arrives with T045
+	r.Side = "short"
 	if _, err := c.PlaceLimit(context.Background(), r); err == nil || errors.Is(err, domain.ErrUncertain) {
-		t.Fatalf("sell: %v", err)
+		t.Fatalf("unknown side: %v", err)
 	}
 	r = req()
 	r.ClientID = ""

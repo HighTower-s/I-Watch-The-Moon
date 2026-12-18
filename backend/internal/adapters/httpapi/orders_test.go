@@ -124,17 +124,38 @@ func TestPreviewReturnsPriceEstimatesAndGuardResults(t *testing.T) {
 	}
 }
 
+func TestPreviewPassesSellsThrough(t *testing.T) {
+	o := newOrderRig(t)
+	o.preview()
+	for _, b := range []string{`{"coin":"BTC","side":"sell","amount_coin":"0.1"}`, `{"coin":"BTC","side":"sell","all":true}`} {
+		if w := o.call("POST", "/api/preview", b); w.Code != 200 {
+			t.Fatalf("%s: %d %s", b, w.Code, w.Body)
+		}
+	}
+	if r := o.tr.reqs[1]; r.Side != domain.Sell || !r.AmountCoin.Equal(d("0.1")) || r.All {
+		t.Fatalf("amount sell = %+v", r)
+	}
+	if r := o.tr.reqs[2]; r.Side != domain.Sell || !r.All || !r.AmountCoin.IsZero() {
+		t.Fatalf("all sell = %+v", r)
+	}
+}
+
 func TestPreviewRefusesBadInputWithoutCallingTheTrader(t *testing.T) {
 	for name, b := range map[string]string{
-		"empty":      ``,
-		"sell":       `{"coin":"BTC","side":"sell","amount_thb":"100"}`,
-		"no side":    `{"coin":"BTC","amount_thb":"100"}`,
-		"zero":       `{"coin":"BTC","side":"buy","amount_thb":"0"}`,
-		"negative":   `{"coin":"BTC","side":"buy","amount_thb":"-5"}`,
-		"not number": `{"coin":"BTC","side":"buy","amount_thb":"abc"}`,
-		"bad coin":   `{"coin":"BTC_THB","side":"buy","amount_thb":"100"}`,
-		"no coin":    `{"coin":"","side":"buy","amount_thb":"100"}`,
-		"extra":      `{"coin":"BTC","side":"buy","amount_thb":"100","rate":"1"}`,
+		"empty":         ``,
+		"sell in THB":   `{"coin":"BTC","side":"sell","amount_thb":"100"}`,
+		"sell both":     `{"coin":"BTC","side":"sell","amount_coin":"0.1","all":true}`,
+		"sell nothing":  `{"coin":"BTC","side":"sell"}`,
+		"sell negative": `{"coin":"BTC","side":"sell","amount_coin":"-0.1"}`,
+		"buy with coin": `{"coin":"BTC","side":"buy","amount_thb":"100","amount_coin":"0.1"}`,
+		"buy all":       `{"coin":"BTC","side":"buy","amount_thb":"100","all":true}`,
+		"no side":       `{"coin":"BTC","amount_thb":"100"}`,
+		"zero":          `{"coin":"BTC","side":"buy","amount_thb":"0"}`,
+		"negative":      `{"coin":"BTC","side":"buy","amount_thb":"-5"}`,
+		"not number":    `{"coin":"BTC","side":"buy","amount_thb":"abc"}`,
+		"bad coin":      `{"coin":"BTC_THB","side":"buy","amount_thb":"100"}`,
+		"no coin":       `{"coin":"","side":"buy","amount_thb":"100"}`,
+		"extra":         `{"coin":"BTC","side":"buy","amount_thb":"100","rate":"1"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := newOrderRig(t)

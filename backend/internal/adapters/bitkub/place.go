@@ -11,13 +11,14 @@ import (
 	"moon/internal/domain"
 )
 
-// PlaceLimit sends a limit buy (place-bid): `amt` is the THB to spend, `rat` the limit price, `client_id` our
-// attempt ID (research B4, D10). Any outcome that leaves the order's existence unknown returns domain.ErrUncertain;
-// the caller must then look the order up and never resend (Principle VII). Sells arrive with T045.
+// PlaceLimit sends a limit buy (place-bid, `amt` = THB to spend) or sell (place-ask, `amt` = coin to sell); `rat` is
+// the limit price, `client_id` our attempt ID (research B4, D10). Any outcome that leaves the order's existence
+// unknown returns domain.ErrUncertain; the caller must then look the order up and never resend (Principle VII).
 func (c *Client) PlaceLimit(ctx context.Context, r domain.PlaceRequest) (domain.Placed, error) {
+	path := map[domain.Side]string{domain.Buy: "/api/v3/market/place-bid", domain.Sell: "/api/v3/market/place-ask"}[r.Side]
 	switch {
-	case r.Side != domain.Buy:
-		return domain.Placed{}, errors.New("place: only limit buys are supported yet")
+	case path == "":
+		return domain.Placed{}, fmt.Errorf("place: unknown side %q", r.Side)
 	case r.ClientID == "":
 		return domain.Placed{}, errors.New("place: a client ID is required for idempotency (Principle VII)")
 	case !r.Amount.IsPositive() || !r.Rate.IsPositive(): // rat 0 would be a market order on Bitkub
@@ -27,7 +28,7 @@ func (c *Client) PlaceLimit(ctx context.Context, r domain.PlaceRequest) (domain.
 	if err != nil {
 		return domain.Placed{}, err
 	}
-	data, err := c.post(ctx, grpPlace, "/api/v3/market/place-bid", body)
+	data, err := c.post(ctx, grpPlace, path, body)
 	if err != nil {
 		return domain.Placed{}, err
 	}

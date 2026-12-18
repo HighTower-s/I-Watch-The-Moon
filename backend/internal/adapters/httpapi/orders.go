@@ -79,9 +79,11 @@ type riskJSON struct {
 
 func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Coin      string          `json:"coin"`
-		Side      string          `json:"side"`
-		AmountTHB decimal.Decimal `json:"amount_thb"`
+		Coin       string          `json:"coin"`
+		Side       string          `json:"side"`
+		AmountTHB  decimal.Decimal `json:"amount_thb"`
+		AmountCoin decimal.Decimal `json:"amount_coin"`
+		All        bool            `json:"all"`
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
 	dec.DisallowUnknownFields()
@@ -90,7 +92,9 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	coin := strings.ToUpper(in.Coin)
-	if in.Side != "buy" || !coinRE.MatchString(coin) || !in.AmountTHB.IsPositive() { // sells arrive in a later phase
+	buyOK := in.Side == "buy" && in.AmountTHB.IsPositive() && in.AmountCoin.IsZero() && !in.All
+	sellOK := in.Side == "sell" && in.AmountTHB.IsZero() && (in.AmountCoin.IsPositive() != in.All) && !in.AmountCoin.IsNegative()
+	if !coinRE.MatchString(coin) || !(buyOK || sellOK) {
 		writeError(w, http.StatusBadRequest, "bad_request")
 		return
 	}
@@ -98,7 +102,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "kill_switch_on")
 		return
 	}
-	req := execution.Request{Coin: coin, AmountTHB: in.AmountTHB}
+	req := execution.Request{Coin: coin, Side: domain.Side(in.Side), AmountTHB: in.AmountTHB, AmountCoin: in.AmountCoin, All: in.All}
 	p, err := s.Trader.Preview(r.Context(), req)
 	switch {
 	case errors.Is(err, execution.ErrKillSwitchOn):
@@ -121,7 +125,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		}
 		rs = append(rs, j)
 	}
-	writeJSON(w, map[string]any{"preview_id": id, "price": p.Price.String(), "est_coin": p.EstCoin.String(),
+	writeJSON(w, map[string]any{"preview_id": id, "price": p.Price.String(), "est_coin": p.EstCoin.String(), "amount_thb": p.AmountTHB.String(),
 		"est_fee_thb": p.EstFeeTHB.String(), "price_fetched_at": p.FetchedAt.UTC().Format(time.RFC3339Nano), "risk": rs})
 }
 

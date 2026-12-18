@@ -1,4 +1,4 @@
-// Package execution turns a buy request into a guarded, recorded limit order (Principles II, VI, VII, XIII).
+// Package execution turns a buy or sell request into a guarded, recorded limit order (Principles II, VI, VII, XIII).
 // It imports only domain, config, risk, sizing, the standard library and decimal.
 package execution
 
@@ -22,13 +22,27 @@ import (
 // ErrKillSwitchOn is returned by Preview while the kill switch is on.
 var ErrKillSwitchOn = errors.New("kill switch is on")
 
-// Request is a buy of AmountTHB worth of Coin ("BTC").
+// Request is a buy of AmountTHB worth of Coin ("BTC"), or with Side sell, a sale of AmountCoin coins (All: every
+// available coin). An empty Side is a buy.
 type Request struct {
-	Coin      string
-	AmountTHB decimal.Decimal
+	Coin       string
+	Side       domain.Side
+	AmountTHB  decimal.Decimal
+	AmountCoin decimal.Decimal
+	All        bool
 }
 
-// Preview is what the user confirms. Nothing is stored. EstCoin and EstFeeTHB are estimates.
+func (r Request) sell() bool { return r.Side == domain.Sell }
+
+func (r Request) side() domain.Side {
+	if r.sell() {
+		return domain.Sell
+	}
+	return domain.Buy
+}
+
+// Preview is what the user confirms. Nothing is stored. EstFeeTHB is an estimate, and so is EstCoin for a buy; for a
+// sell EstCoin is the exact coin amount sent and AmountTHB its value at Price.
 type Preview struct {
 	Price     decimal.Decimal
 	AmountTHB decimal.Decimal
@@ -90,7 +104,7 @@ type assessment struct {
 func (s *Service) assess(ctx context.Context, req Request) assessment {
 	a := assessment{now: s.Clock.Now(), notional: req.AmountTHB}
 	sym := strings.ToLower(req.Coin) + "_thb"
-	in := risk.Input{Coin: req.Coin, Side: domain.Buy, Now: a.now}
+	in := risk.Input{Coin: req.Coin, Side: req.side(), Now: a.now}
 	var errs []error
 
 	if list, err := s.Ex.Symbols(ctx); err != nil {
@@ -105,36 +119,60 @@ func (s *Service) assess(ctx context.Context, req Request) assessment {
 			errs = append(errs, fmt.Errorf("symbols: %s not listed", sym))
 		}
 	}
-	if q, err := s.Ex.BestAsk(ctx, req.Coin); err != nil {
-		errs = append(errs, fmt.Errorf("ask: %w", err))
+	quote, asset := s.Ex.BestAsk, "THB"
+	if req.sell() {
+		quote, asset = s.Ex.BestBid, strings.ToUpper(req.Coin)
+	}
+	if q, err := quote(ctx, req.Coin); err != nil {
+		errs = append(errs, fmt.Errorf("quote: %w", err))
 	} else {
 		a.quote, a.hasQuote = q, true
 		in.Quote = &q
 	}
-	if t, err := s.Ex.Ticker(ctx, req.Coin); err != nil {
-		errs = append(errs, fmt.Errorf("ticker: %w", err))
-	} else {
-		in.Ticker = &t
+	if !req.sell() { // liquidity is a buy-only check; a sell must not depend on the ticker (Principle II)
+		if t, err := s.Ex.Ticker(ctx, req.Coin); err != nil {
+			errs = append(errs, fmt.Errorf("ticker: %w", err))
+		} else {
+			in.Ticker = &t
+		}
 	}
 	if bs, err := s.Ex.Balances(ctx); err != nil {
 		errs = append(errs, fmt.Errorf("balances: %w", err))
 	} else {
 		zero := decimal.Zero
-		in.Available = &zero // THB not listed means none
+		in.Available = &zero // an asset not listed means none
 		for _, b := range bs {
-			if b.Currency == "THB" {
-				v := b.Available
+			if b.Currency == asset {
+				v := b.Available // available, not total: reserved coins are in open orders (D13)
 				in.Available = &v
 			}
 		}
 	}
 	in.DataErr = errors.Join(errs...)
 
+	qty := req.AmountCoin
+	if req.sell() {
+		if req.All && in.Available != nil {
+			qty = *in.Available
+		}
+		in.Quantity = qty
+		a.notional = qty.Mul(a.quote.Price) // unsized value, so min_order still judges a sell that cannot be sized
+	}
 	if in.Symbol != nil && a.hasQuote {
-		if o, err := sizing.Buy(req.AmountTHB, a.quote.Price, *in.Symbol); err != nil {
+		var o sizing.Order
+		var err error
+		if req.sell() {
+			o, err = sizing.Sell(qty, a.quote.Price, *in.Symbol)
+		} else {
+			o, err = sizing.Buy(req.AmountTHB, a.quote.Price, *in.Symbol)
+		}
+		if err != nil {
 			a.sizeErr = err
 		} else {
 			a.order, a.sized, a.notional = o, true, o.Notional
+			if req.sell() {
+				in.Quantity = o.Quantity
+			}
 		}
 	}
 	in.Notional = a.notional
@@ -158,15 +196,15 @@ func (s *Service) Preview(ctx context.Context, req Request) (Preview, error) {
 	return p, nil
 }
 
-// Place re-fetches the ask and runs the guard again; if the sized price is above previewPrice it rejects with
-// price_moved. A passing live order is saved as `submitting` before it is sent (Principle VII). Errors mean the
+// Place re-fetches the ask (bid for a sell) and runs the guard again; if the sized price is worse than previewPrice
+// (above it for a buy, below it for a sell) it rejects with price_moved. A passing live order is saved as `submitting` before it is sent (Principle VII). Errors mean the
 // order was NOT sent, except where the Result says otherwise.
 func (s *Service) Place(ctx context.Context, req Request, previewPrice decimal.Decimal) (Result, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	a := s.assess(ctx, req)
-	at := domain.Attempt{ID: s.id(), CreatedAt: a.now, UpdatedAt: a.now, Coin: req.Coin, Side: domain.Buy,
+	at := domain.Attempt{ID: s.id(), CreatedAt: a.now, UpdatedAt: a.now, Coin: req.Coin, Side: req.side(),
 		AmountTHB: a.notional, Price: a.order.Price, DryRun: s.Session.DryRun(), Status: domain.StatusSubmitting}
 
 	reason := ""
@@ -175,8 +213,11 @@ func (s *Service) Place(ctx context.Context, req Request, previewPrice decimal.D
 		reason = risk.ReasonCode(f)
 	case a.sizeErr != nil:
 		reason = string(domain.CheckMinOrder)
-	case a.order.Price.GreaterThan(previewPrice):
+	case !req.sell() && a.order.Price.GreaterThan(previewPrice), req.sell() && a.order.Price.LessThan(previewPrice):
 		reason = "price_moved"
+	}
+	if req.sell() {
+		at.AmountCoin = a.order.Quantity
 	}
 	switch {
 	case reason != "":
@@ -203,7 +244,11 @@ func (s *Service) Place(ctx context.Context, req Request, previewPrice decimal.D
 // send places the saved `submitting` attempt and records what came back.
 func (s *Service) send(ctx context.Context, at domain.Attempt, a assessment) (Result, error) {
 	res := Result{AttemptID: at.ID}
-	placed, err := s.Ex.PlaceLimit(ctx, domain.PlaceRequest{Coin: at.Coin, Side: domain.Buy, Amount: at.AmountTHB, Rate: at.Price, ClientID: at.ID})
+	amt := at.AmountTHB
+	if at.Side == domain.Sell {
+		amt = at.AmountCoin
+	}
+	placed, err := s.Ex.PlaceLimit(ctx, domain.PlaceRequest{Coin: at.Coin, Side: at.Side, Amount: amt, Rate: at.Price, ClientID: at.ID})
 	var xe *domain.ExchangeError
 	switch {
 	case err == nil:
@@ -211,7 +256,7 @@ func (s *Service) send(ctx context.Context, at domain.Attempt, a assessment) (Re
 		if uerr := s.Store.UpdateAttempt(ctx, at.ID, domain.StatusOpen, placed.OrderID, ""); uerr != nil {
 			return res, fmt.Errorf("order %s placed but its status was not saved: %w", placed.OrderID, uerr)
 		}
-		s.startTTL(at.ID, at.Coin, placed.OrderID)
+		s.startTTL(at.ID, at.Coin, at.Side, placed.OrderID)
 	case errors.Is(err, domain.ErrUncertain):
 		return s.recoverAttempt(ctx, at), nil
 	case errors.As(err, &xe):

@@ -83,10 +83,10 @@
 **Goal**: preview and place a limit sell at the best bid, amount or "all".
 **Independent test**: sell "all" of a small holding; amount respects `quantity_step`.
 
-- [ ] T043 [P] [US3] Write failing tests: "all" uses available (not total) balance rounded down to step; amount above available is rejected in Thai; sell below minimum order value is rejected, in `backend/internal/core/execution/sell_test.go`
-- [ ] T044 [US3] Extend `execution.Preview` and `Place` for sells in `backend/internal/core/execution/execution.go`
-- [ ] T045 [US3] Add place-ask to the adapter in `backend/internal/adapters/bitkub/place.go` with a test
-- [ ] T046 [US3] Add the sell side and the "all" option to `web/app/components/Trade.tsx`
+- [X] T043 [P] [US3] Write failing tests: "all" uses available (not total) balance rounded down to step; amount above available is rejected in Thai; sell below minimum order value is rejected, in `backend/internal/core/execution/sell_test.go`
+- [X] T044 [US3] Extend `execution.Preview` and `Place` for sells in `backend/internal/core/execution/execution.go`
+- [X] T045 [US3] Add place-ask to the adapter in `backend/internal/adapters/bitkub/place.go` with a test
+- [X] T046 [US3] Add the sell side and the "all" option to `web/app/components/Trade.tsx`
 
 ## Phase 7: User Story 5 - Open orders and cancel (P2)
 
